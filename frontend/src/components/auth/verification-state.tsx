@@ -1,0 +1,8 @@
+"use client";
+import { Clock3, RotateCw, ShieldAlert } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { RouteGuard } from "./route-guard";
+import { useAuth } from "./auth-provider";
+import { Role } from "@/lib/api";
+
+export function VerificationState({ role, rejected=false }: { role:"SELLER"|"AGENT"; rejected?:boolean }){const{routeForCurrentUser,logout}=useAuth();const router=useRouter();async function check(){const route=await routeForCurrentUser();router.replace(route.recommendedRoute);}return <RouteGuard roles={[role as Role]}><main className="grid min-h-screen place-items-center bg-surface-soft p-5"><div className="w-full max-w-xl rounded-[2rem] border bg-white p-8 text-center shadow-sm">{rejected?<ShieldAlert className="mx-auto size-12 text-red-500"/>:<Clock3 className="mx-auto size-12 text-amber-dark"/>}<p className="eyebrow mt-5">{role.toLowerCase()} verification</p><h1 className="mt-2 text-3xl font-black text-navy">{rejected?"Verification needs attention":"Your profile is under review"}</h1><p className="mx-auto mt-4 max-w-md leading-7 text-muted-foreground">{rejected?"NexaMarket did not approve this profile. Operational dispute/re-application flows will be expanded later.":"An administrator must verify your profile before dashboard access is unlocked. You can check again after approval."}</p><div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row"><button onClick={check} className="btn btn-primary"><RotateCw className="size-4"/> Check status</button><button onClick={()=>logout()} className="btn btn-outline">Sign out</button></div></div></main></RouteGuard>}

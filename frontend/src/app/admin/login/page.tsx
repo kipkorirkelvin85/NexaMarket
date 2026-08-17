@@ -1,0 +1,9 @@
+"use client";
+import { FormEvent, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ShieldCheck } from "lucide-react";
+import { AuthShell } from "@/components/auth/auth-shell";
+import { Field, FormError } from "@/components/auth/form-fields";
+import { useAuth } from "@/components/auth/auth-provider";
+
+export default function AdminLoginPage(){const router=useRouter();const{login}=useAuth();const[email,setEmail]=useState("");const[password,setPassword]=useState("");const[error,setError]=useState<string|null>(null);const[busy,setBusy]=useState(false);async function submit(e:FormEvent){e.preventDefault();setBusy(true);setError(null);try{const route=await login(email,password);if(!route.roles.includes("ADMIN")){setError("This account is not an administrator.");return;}router.replace("/admin/dashboard");}catch(err){setError(err instanceof Error?err.message:"Unable to sign in.");}finally{setBusy(false)}}return <AuthShell eyebrow="Restricted access" title="NexaMarket administration" description="Administrative accounts are provisioned internally and cannot be created through public registration."><div className="mb-5 flex gap-3 rounded-2xl bg-amber/15 p-4 text-sm text-navy"><ShieldCheck className="size-5 shrink-0 text-amber-dark"/><p><strong>Admin-only area.</strong> Use your internally provisioned NexaMarket administrator credentials.</p></div><form onSubmit={submit} className="space-y-4"><FormError message={error}/><Field label="Admin email" type="email" required value={email} onChange={e=>setEmail(e.target.value)}/><Field label="Password" type="password" required value={password} onChange={e=>setPassword(e.target.value)}/><button disabled={busy} className="btn btn-primary w-full">{busy?"Authenticating…":"Sign in as Admin"}</button></form></AuthShell>}

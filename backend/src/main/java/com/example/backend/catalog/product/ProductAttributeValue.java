@@ -1,0 +1,4 @@
+package com.example.backend.catalog.product;
+import com.example.backend.catalog.category.CategoryAttributeDefinition; import jakarta.persistence.*; import lombok.*;
+@Entity @Table(name="product_attribute_values",uniqueConstraints=@UniqueConstraint(name="uk_product_attribute",columnNames={"product_id","attribute_definition_id"})) @Getter @Setter @NoArgsConstructor
+public class ProductAttributeValue { @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id; @ManyToOne(fetch=FetchType.LAZY,optional=false) @JoinColumn(name="product_id",nullable=false) private Product product; @ManyToOne(fetch=FetchType.LAZY,optional=false) @JoinColumn(name="attribute_definition_id",nullable=false) private CategoryAttributeDefinition definition; @Column(name="attribute_value",nullable=false,length=1000) private String value; }

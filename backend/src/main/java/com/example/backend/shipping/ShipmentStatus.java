@@ -1,0 +1,2 @@
+package com.example.backend.shipping;
+public enum ShipmentStatus { PENDING, READY_FOR_PICKUP, PICKED_UP, IN_TRANSIT, OUT_FOR_DELIVERY, DELIVERED, FAILED_DELIVERY, RETURNED, CANCELLED }

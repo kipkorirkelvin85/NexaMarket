@@ -1,0 +1,55 @@
+# ============================================================
+# NexaMarket root ignores
+# ============================================================
+
+# Secrets / environment files
+.env
+.env.*
+!.env.example
+!.env.sample
+
+# Java / Maven
+**/target/
+*.class
+*.jar
+*.war
+
+# Node / Next.js
+**/node_modules/
+**/.next/
+**/out/
+**/build/
+**/coverage/
+*.tsbuildinfo
+
+# Logs
+*.log
+logs/
+
+# IDE/editor
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+.classpath
+.project
+.settings/
+.sts4-cache/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# NexaMarket local backups
+backend-backup-*/
+frontend-backup-*/
+
+# Temporary milestone/install directories
+backend-*-temp/
+frontend-*-temp/
+milestone*-temp/
+nexamarket-temp/
+
+# Other local temporary directories
+*-backup-before-*/

@@ -1,0 +1,9 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { useParams } from "next/navigation";
+import { Footer } from "@/components/marketplace/footer";
+import { Navbar } from "@/components/marketplace/navbar";
+import { LiveProductCard } from "@/components/marketplace/live-product-card";
+import { getCategories, getPublicProducts, CatalogCategory, PublicProduct } from "@/lib/catalog";
+export default function CategoryPage(){const params=useParams<{slug:string}>();const[category,setCategory]=useState<CatalogCategory|null>(null);const[products,setProducts]=useState<PublicProduct[]>([]);const[error,setError]=useState<string|null>(null);useEffect(()=>{let active=true;void Promise.all([getCategories(),getPublicProducts(params.slug)]).then(([cs,ps])=>{if(active){setCategory(cs.find(c=>c.slug===params.slug)??null);setProducts(ps)}}).catch(e=>{if(active)setError(e instanceof Error?e.message:"Unable to load category.")});return()=>{active=false}},[params.slug]);return <div className="min-h-screen bg-surface-soft"><Navbar/><main className="page-shell py-12"><Link href="/marketplace" className="text-sm font-black text-primary">← Marketplace</Link><h1 className="mt-4 text-4xl font-black tracking-tight text-navy">{category?.name??"Category"}</h1><p className="mt-3 max-w-2xl text-muted-foreground">{category?.description??"Live products in this NexaMarket category."}</p>{error&&<div className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">{error}</div>}<div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{products.map(p=><LiveProductCard key={p.id} product={p}/>)}</div>{!error&&products.length===0&&<div className="mt-8 rounded-3xl border border-dashed bg-white p-10 text-center text-muted-foreground">No active products in this category yet.</div>}</main><Footer/></div>}
