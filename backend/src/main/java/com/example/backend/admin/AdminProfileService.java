@@ -45,6 +45,18 @@ public class AdminProfileService {
         return profiles.stream().map(this::toAgentResponse).toList();
     }
 
+    @Transactional(readOnly = true)
+    public SellerProfileResponse getSeller(Long sellerProfileId) {
+        return toSellerResponse(sellerProfileRepository.findById(sellerProfileId)
+                .orElseThrow(() -> new ResourceNotFoundException("Seller profile could not be found.")));
+    }
+
+    @Transactional(readOnly = true)
+    public AgentProfileResponse getAgent(Long agentProfileId) {
+        return toAgentResponse(agentProfileRepository.findById(agentProfileId)
+                .orElseThrow(() -> new ResourceNotFoundException("Agent profile could not be found.")));
+    }
+
     public SellerProfileResponse decideSellerVerification(Long sellerProfileId, VerificationDecisionRequest request) {
         validateDecision(request.verificationStatus());
         SellerProfile profile = sellerProfileRepository.findById(sellerProfileId)

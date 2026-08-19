@@ -11,21 +11,13 @@ import {
 import { RouteGuard } from "@/components/auth/route-guard";
 import { useAuth } from "@/components/auth/auth-provider";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
+import { adminNav } from "@/components/admin/admin-nav";
 import { formatKes } from "@/lib/catalog";
 import {
   paymentStatusClasses,
   paymentStatusLabel,
   type Payment,
 } from "@/lib/payments";
-
-const adminNav = [
-  { label: "Overview", href: "/admin/dashboard" },
-  { label: "Payments", href: "/admin/payments" },
-  { label: "Finance", href: "/admin/finance" },
-  { label: "Shipping", href: "/admin/shipping" },
-  { label: "Sellers", href: "/admin/dashboard#sellers" },
-  { label: "Agents", href: "/admin/dashboard#agents" },
-];
 
 export default function AdminPaymentsPage() {
   const { authFetch } = useAuth();

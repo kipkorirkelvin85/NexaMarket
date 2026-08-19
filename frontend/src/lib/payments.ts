@@ -33,6 +33,8 @@ export type PaymentAttempt = {
   method: PaymentMethod;
   status: PaymentAttemptStatus;
   providerReference: string | null;
+  merchantRequestId: string | null;
+  checkoutRequestId: string | null;
   failureCode: string | null;
   failureMessage: string | null;
   initiatedAt: string;

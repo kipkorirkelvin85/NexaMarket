@@ -1,31 +1,25 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { BadgeCheck, RefreshCw, ShieldX, Store, UsersRound, type LucideIcon } from "lucide-react";
+import { BadgeCheck, LoaderCircle, RefreshCw, Store, UsersRound, type LucideIcon } from "lucide-react";
 import { RouteGuard } from "@/components/auth/route-guard";
 import { useAuth } from "@/components/auth/auth-provider";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
+import { MetricCard } from "@/components/dashboard/dashboard-ui";
+import { adminNav } from "@/components/admin/admin-nav";
 import { AgentProfile, SellerProfile } from "@/lib/api";
-
-const adminNav = [
-  { label: "Overview", href: "/admin/dashboard" },
-  { label: "Sellers", href: "#sellers" },
-  { label: "Agents", href: "#agents" },
-  { label: "Users", href: "#users" },
-  { label: "Shipping", href: "/admin/shipping" },
-  { label: "Payments", href: "/admin/payments" },
-  { label: "Finance", href: "/admin/finance" },
-  { label: "Settings", href: "#settings" },
-];
+import { VerificationActions, useAdminVerification } from "@/components/admin/admin-verification";
 
 export default function AdminDashboard() {
   const { authFetch } = useAuth();
   const [sellers, setSellers] = useState<SellerProfile[]>([]);
   const [agents, setAgents] = useState<AgentProfile[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
     try {
       const [sellerRows, agentRows] = await Promise.all([
         authFetch<SellerProfile[]>("/admin/sellers?verificationStatus=PENDING"),
@@ -35,27 +29,16 @@ export default function AdminDashboard() {
       setAgents(agentRows);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to load pending profiles.");
+    } finally {
+      setLoading(false);
     }
   }, [authFetch]);
+
+  const { busyKey, verificationError, decide } = useAdminVerification(load);
 
   useEffect(() => {
     void Promise.resolve().then(load);
   }, [load]);
-
-  async function decide(type:"sellers"|"agents", id:number, status:"VERIFIED"|"REJECTED") {
-    setBusyId(`${type}-${id}`);
-    try {
-      await authFetch(`/admin/${type}/${id}/verification`, {
-        method: "PATCH",
-        body: JSON.stringify({ verificationStatus: status }),
-      });
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to update verification.");
-    } finally {
-      setBusyId(null);
-    }
-  }
 
   return <RouteGuard roles={["ADMIN"]}>
     <DashboardShell
@@ -63,19 +46,25 @@ export default function AdminDashboard() {
       subtitle="Review marketplace identities and control access to Seller and Agent workspaces."
       nav={adminNav}
     >
-      <div className="mb-5 flex items-center justify-between rounded-2xl border bg-white p-4">
+      <div className="mb-5 flex items-center justify-between rounded-2xl border border-[#fde68a] bg-white p-4 shadow-xs">
         <div>
           <p className="font-black text-navy">Verification queue</p>
           <p className="text-sm text-muted-foreground">Approve or reject pending marketplace profiles.</p>
         </div>
-        <button onClick={load} className="icon-button">
+        <button onClick={load} className="icon-button" aria-label="Refresh verification queue">
           <RefreshCw className="size-4"/>
         </button>
       </div>
 
-      {error&&<div className="mb-5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</div>}
+      {(error || verificationError)&&<div className="error-state mb-5">{error || verificationError}</div>}
 
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <MetricCard icon={Store} label="Pending sellers" value={sellers.length} supportingText="Seller profiles awaiting review." variant="warning" />
+        <MetricCard icon={UsersRound} label="Pending agents" value={agents.length} supportingText="Agent profiles awaiting review." variant="warning" />
+        <MetricCard icon={BadgeCheck} label="Total pending" value={sellers.length + agents.length} supportingText="All marketplace identity decisions." />
+      </div>
+
+      {loading ? <div className="dashboard-card flex items-center gap-2 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" />Loading verification queue...</div> : <div className="grid gap-6 xl:grid-cols-2">
         <Queue
           title="Pending sellers"
           icon={Store}
@@ -85,7 +74,7 @@ export default function AdminDashboard() {
             meta: `${seller.city}, ${seller.country}`,
             detail: seller.businessPhone,
           }))}
-          busyId={busyId}
+          busyId={busyKey}
           kind="sellers"
           onDecision={decide}
         />
@@ -98,11 +87,11 @@ export default function AdminDashboard() {
             meta: agent.agentCode,
             detail: `${agent.city} · ${agent.phoneNumber}`,
           }))}
-          busyId={busyId}
+          busyId={busyKey}
           kind="agents"
           onDecision={decide}
         />
-      </div>
+      </div>}
     </DashboardShell>
   </RouteGuard>;
 }
@@ -122,7 +111,7 @@ function Queue({
   kind:"sellers"|"agents";
   onDecision:(kind:"sellers"|"agents",id:number,status:"VERIFIED"|"REJECTED")=>Promise<void>;
 }) {
-  return <section className="rounded-3xl border bg-white p-5">
+  return <section className="dashboard-section dashboard-card-neutral">
     <div className="flex items-center gap-3">
       <span className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary">
         <Icon className="size-5"/>
@@ -141,20 +130,7 @@ function Queue({
             <p className="mt-1 text-xs font-bold text-primary">{item.meta}</p>
             <p className="mt-1 text-sm text-muted-foreground">{item.detail}</p>
             <div className="mt-4 flex gap-2">
-              <button
-                disabled={busyId===`${kind}-${item.id}`}
-                onClick={()=>onDecision(kind,item.id,"VERIFIED")}
-                className="btn btn-primary min-h-9 px-3 py-1.5 text-xs"
-              >
-                <BadgeCheck className="size-4"/> Verify
-              </button>
-              <button
-                disabled={busyId===`${kind}-${item.id}`}
-                onClick={()=>onDecision(kind,item.id,"REJECTED")}
-                className="btn min-h-9 border border-red-200 bg-red-50 px-3 py-1.5 text-xs text-red-700 hover:bg-red-100"
-              >
-                <ShieldX className="size-4"/> Reject
-              </button>
+              <VerificationActions kind={kind} id={item.id} status="PENDING" busyKey={busyId} onDecision={onDecision}/>
             </div>
           </article>)
       }

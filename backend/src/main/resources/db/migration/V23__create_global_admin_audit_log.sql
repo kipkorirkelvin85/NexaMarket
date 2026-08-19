@@ -1,0 +1,20 @@
+CREATE TABLE admin_audit_logs (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    actor_user_id BIGINT NULL,
+    actor_email VARCHAR(255) NULL,
+    actor_role VARCHAR(80) NULL,
+    action VARCHAR(120) NOT NULL,
+    entity_type VARCHAR(80) NOT NULL,
+    entity_id VARCHAR(120) NOT NULL,
+    old_value LONGTEXT NULL,
+    new_value LONGTEXT NULL,
+    metadata LONGTEXT NULL,
+    ip_address VARCHAR(80) NULL,
+    user_agent VARCHAR(1000) NULL,
+    occurred_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (id),
+    KEY idx_admin_audit_actor_time (actor_user_id, occurred_at),
+    KEY idx_admin_audit_action_time (action, occurred_at),
+    KEY idx_admin_audit_entity (entity_type, entity_id, occurred_at),
+    KEY idx_admin_audit_occurred (occurred_at)
+);

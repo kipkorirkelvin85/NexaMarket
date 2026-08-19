@@ -1,9 +1,12 @@
+import { Banknote, Boxes, CirclePlus, LayoutDashboard, MessageCircle, PackageCheck, RotateCcw, Truck } from "lucide-react";
+
 export const sellerNav = [
-  { label: "Overview", href: "/seller/dashboard" },
-  { label: "Products", href: "/seller/products" },
-  { label: "Add product", href: "/seller/products/new" },
-  { label: "Delivery", href: "/seller/shipping" },
-  { label: "Inquiries", href: "/seller/inquiries" },
-  { label: "Orders", href: "/seller/orders" },
-  { label: "Earnings", href: "#earnings" },
+  { label: "Overview", href: "/seller/dashboard", icon: LayoutDashboard },
+  { label: "Products", href: "/seller/products", icon: Boxes },
+  { label: "Add product", href: "/seller/products/new", icon: CirclePlus },
+  { label: "Delivery", href: "/seller/shipping", icon: Truck },
+  { label: "Inquiries", href: "/seller/inquiries", icon: MessageCircle },
+  { label: "Orders", href: "/seller/orders", icon: PackageCheck },
+  { label: "Refunds", href: "/seller/refunds", icon: RotateCcw },
+  { label: "Earnings", href: "/seller/finance", icon: Banknote },
 ];

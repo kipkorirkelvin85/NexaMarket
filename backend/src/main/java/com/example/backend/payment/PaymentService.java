@@ -5,9 +5,12 @@ import com.example.backend.finance.engine.FinancialEngineService;
 import com.example.backend.order.*;
 import com.example.backend.payment.dto.*;
 import com.example.backend.payment.daraja.DarajaStkClient;
+import com.example.backend.payment.daraja.DarajaStkQueryClient;
 import com.example.backend.payment.daraja.dto.DarajaStkPushResponse;
+import com.example.backend.payment.daraja.dto.DarajaStkQueryResponse;
 import com.example.backend.payment.daraja.dto.DarajaStkCallbackRequest;
 import com.example.backend.user.*;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
@@ -29,6 +32,10 @@ public class PaymentService {
     private final FinancialEngineService financialEngineService;
     private final UserRepository users;
     private final DarajaStkClient darajaStkClient;
+    private final DarajaStkQueryClient darajaStkQueryClient;
+
+    @Value("${app.payment.daraja-reconcile-after-seconds:60}")
+    private long darajaReconcileAfterSeconds = 60;
 
     public PaymentService(
             PaymentRepository payments,
@@ -37,7 +44,8 @@ public class PaymentService {
             SellerOrderRepository sellerOrders,
             FinancialEngineService financialEngineService,
             UserRepository users,
-            DarajaStkClient darajaStkClient
+            DarajaStkClient darajaStkClient,
+            DarajaStkQueryClient darajaStkQueryClient
     ) {
         this.payments = payments;
         this.attempts = attempts;
@@ -46,6 +54,7 @@ public class PaymentService {
         this.financialEngineService = financialEngineService;
         this.users = users;
         this.darajaStkClient = darajaStkClient;
+        this.darajaStkQueryClient = darajaStkQueryClient;
     }
 
     @Transactional
@@ -230,59 +239,43 @@ public class PaymentService {
             );
         }
 
+        // Provider callbacks may be retried and may arrive after STK Query already
+        // reconciled the transaction. If a late success callback contains the real
+        // M-PESA receipt, enrich the already-paid attempt without replaying finance.
         if (payment.getStatus() == PaymentStatus.PAID
                 || attempt.getStatus() == PaymentAttemptStatus.SUCCEEDED) {
+            if (resultCode == 0) {
+                String lateReceipt = request.metadataReceiptNumber();
+                if (lateReceipt != null && !lateReceipt.isBlank()) {
+                    attempt.setProviderReference(lateReceipt.trim());
+                }
+            }
             return;
         }
+
+        PaymentAttempt latestAttempt = attempts
+                .findTopByPaymentIdOrderByAttemptNumberDesc(payment.getId())
+                .orElse(attempt);
+        boolean isLatestAttempt = Objects.equals(latestAttempt.getId(), attempt.getId());
 
         Instant now = Instant.now();
 
         if (resultCode == 0) {
-            MarketplaceOrder order = payment.getOrder();
-
-            if (order.getStatus() != OrderStatus.PENDING_PAYMENT) {
-                throw new IllegalStateException(
-                        "Order is not awaiting payment. Current status: "
-                                + order.getStatus() + "."
-                );
-            }
-
             String receipt = request.metadataReceiptNumber();
-
-            attempt.setStatus(PaymentAttemptStatus.SUCCEEDED);
-            attempt.setCompletedAt(now);
-            attempt.setFailureCode(null);
-            attempt.setFailureMessage(null);
-            attempt.setProviderReference(
+            finalizeDarajaSuccess(
+                    payment,
+                    attempt,
                     receipt == null || receipt.isBlank()
                             ? callback.CheckoutRequestID()
-                            : receipt.trim()
+                            : receipt.trim(),
+                    now
             );
+            return;
+        }
 
-            payment.setStatus(PaymentStatus.PAID);
-            payment.setPaidAt(now);
-            order.setStatus(OrderStatus.PAID);
-
-            List<SellerOrder> rows =
-                    sellerOrders.findByOrderIdOrderByIdAsc(order.getId());
-
-            if (rows.isEmpty()) {
-                throw new IllegalStateException("Order has no SellerOrders.");
-            }
-
-            for (SellerOrder sellerOrder : rows) {
-                if (sellerOrder.getStatus()
-                        == SellerOrderStatus.PENDING_PAYMENT) {
-                    sellerOrder.setStatus(SellerOrderStatus.NEW);
-                }
-
-                financialEngineService.recordPaymentConfirmed(
-                        sellerOrder.getId(),
-                        sellerOrder.getTotalAmount(),
-                        BigDecimal.ZERO
-                );
-            }
-
+        // Duplicate terminal failure/cancellation callbacks are harmless.
+        if (attempt.getStatus() == PaymentAttemptStatus.FAILED
+                || attempt.getStatus() == PaymentAttemptStatus.CANCELLED) {
             return;
         }
 
@@ -295,7 +288,12 @@ public class PaymentService {
         );
         attempt.setCompletedAt(now);
 
-        payment.setStatus(PaymentStatus.FAILED);
+        // Only the latest attempt may move the payment back to FAILED. An older
+        // callback that arrives after a retry has started is recorded on that old
+        // attempt, but it cannot overwrite the current payment lifecycle.
+        if (isLatestAttempt) {
+            payment.setStatus(PaymentStatus.FAILED);
+        }
     }
 
     @Transactional
@@ -380,6 +378,179 @@ public class PaymentService {
         return response(payment);
     }
 
+    @Scheduled(fixedDelayString = "${app.payment.daraja-reconcile-scan-ms:15000}")
+    @Transactional
+    public void reconcileDarajaAttempts() {
+        Instant cutoff = Instant.now().minusSeconds(Math.max(30, darajaReconcileAfterSeconds));
+
+        List<PaymentAttemptStatus> activeStatuses = List.of(
+                PaymentAttemptStatus.SUBMITTED,
+                PaymentAttemptStatus.PENDING
+        );
+
+        LinkedHashMap<Long, PaymentAttempt> candidates = new LinkedHashMap<>();
+        for (PaymentAttempt attempt :
+                attempts.findByStatusInAndInitiatedAtBefore(activeStatuses, cutoff)) {
+            candidates.put(attempt.getId(), attempt);
+        }
+
+        // 24C created DARAJA_TIMEOUT records before query reconciliation existed.
+        // Revisit those attempts too, so already-deducted payments can self-heal
+        // after this upgrade instead of requiring another STK charge.
+        for (PaymentAttempt attempt : attempts.findByProviderAndFailureCode(
+                PaymentProvider.MPESA_DARAJA,
+                "DARAJA_TIMEOUT"
+        )) {
+            candidates.put(attempt.getId(), attempt);
+        }
+
+        for (PaymentAttempt attempt : candidates.values()) {
+            Payment payment = attempt.getPayment();
+
+            if (attempt.getProvider() != PaymentProvider.MPESA_DARAJA
+                    || payment.getProvider() != PaymentProvider.MPESA_DARAJA
+                    || payment.getStatus() == PaymentStatus.PAID
+                    || attempt.getCheckoutRequestId() == null
+                    || attempt.getCheckoutRequestId().isBlank()) {
+                continue;
+            }
+
+            OrderStatus orderStatus = payment.getOrder().getStatus();
+            if (orderStatus == OrderStatus.CANCELLED
+                    || orderStatus == OrderStatus.PAYMENT_EXPIRED) {
+                continue;
+            }
+
+            reconcileDarajaAttempt(attempt);
+        }
+    }
+
+    private void reconcileDarajaAttempt(PaymentAttempt attempt) {
+        Payment payment = attempt.getPayment();
+
+        try {
+            DarajaStkQueryResponse query =
+                    darajaStkQueryClient.query(attempt.getCheckoutRequestId());
+
+            Integer resultCode = query.numericResultCode();
+
+            // A successful query is authoritative even when the callback was lost.
+            if (resultCode != null && resultCode == 0) {
+                finalizeDarajaSuccess(
+                        payment,
+                        attempt,
+                        attempt.getCheckoutRequestId(),
+                        Instant.now()
+                );
+                return;
+            }
+
+            // Some query responses mean the transaction is still being processed.
+            // Silence or an indeterminate query must never be treated as failure.
+            if (resultCode == null || resultCode == 499) {
+                markDarajaReconciling(payment, attempt);
+                return;
+            }
+
+            // A concrete non-zero ResultCode from STK Query is a provider-confirmed
+            // terminal outcome such as cancellation, timeout, insufficient funds,
+            // or wrong PIN. Only then is retry safe.
+            markDarajaQueryFailure(payment, attempt, resultCode, query.ResultDesc());
+        } catch (RuntimeException ex) {
+            // Network/OAuth/query errors are uncertainty, not payment failure.
+            // Keep the order locked against another charge and try again later.
+            markDarajaReconciling(payment, attempt);
+        }
+    }
+
+    private void markDarajaReconciling(Payment payment, PaymentAttempt attempt) {
+        if (attempt.getStatus() != PaymentAttemptStatus.SUCCEEDED) {
+            attempt.setStatus(PaymentAttemptStatus.PENDING);
+            attempt.setFailureCode("DARAJA_RECONCILING");
+            attempt.setFailureMessage(
+                    "M-PESA confirmation is delayed. NexaMarket is verifying this transaction."
+            );
+            attempt.setCompletedAt(null);
+        }
+
+        if (payment.getStatus() != PaymentStatus.PAID) {
+            payment.setStatus(PaymentStatus.PROCESSING);
+        }
+    }
+
+    private void markDarajaQueryFailure(
+            Payment payment,
+            PaymentAttempt attempt,
+            int resultCode,
+            String resultDesc
+    ) {
+        Instant now = Instant.now();
+        attempt.setStatus(PaymentAttemptStatus.FAILED);
+        attempt.setFailureCode("DARAJA_" + resultCode);
+        attempt.setFailureMessage(
+                resultDesc == null || resultDesc.isBlank()
+                        ? "M-PESA confirmed that this payment attempt did not complete."
+                        : resultDesc.trim()
+        );
+        attempt.setCompletedAt(now);
+
+        PaymentAttempt latestAttempt = attempts
+                .findTopByPaymentIdOrderByAttemptNumberDesc(payment.getId())
+                .orElse(attempt);
+
+        if (Objects.equals(latestAttempt.getId(), attempt.getId())
+                && payment.getStatus() != PaymentStatus.PAID) {
+            payment.setStatus(PaymentStatus.FAILED);
+        }
+    }
+
+    private void finalizeDarajaSuccess(
+            Payment payment,
+            PaymentAttempt attempt,
+            String providerReference,
+            Instant now
+    ) {
+        if (payment.getStatus() == PaymentStatus.PAID) return;
+
+        MarketplaceOrder order = payment.getOrder();
+        if (order.getStatus() != OrderStatus.PENDING_PAYMENT) {
+            return;
+        }
+
+        attempt.setStatus(PaymentAttemptStatus.SUCCEEDED);
+        attempt.setCompletedAt(now);
+        attempt.setFailureCode(null);
+        attempt.setFailureMessage(null);
+        attempt.setProviderReference(
+                providerReference == null || providerReference.isBlank()
+                        ? attempt.getCheckoutRequestId()
+                        : providerReference.trim()
+        );
+
+        cancelOtherOpenAttemptsAfterSuccess(payment, attempt, now);
+
+        payment.setStatus(PaymentStatus.PAID);
+        payment.setPaidAt(now);
+        order.setStatus(OrderStatus.PAID);
+
+        List<SellerOrder> rows = sellerOrders.findByOrderIdOrderByIdAsc(order.getId());
+        if (rows.isEmpty()) {
+            throw new IllegalStateException("Order has no SellerOrders.");
+        }
+
+        for (SellerOrder sellerOrder : rows) {
+            if (sellerOrder.getStatus() == SellerOrderStatus.PENDING_PAYMENT) {
+                sellerOrder.setStatus(SellerOrderStatus.NEW);
+            }
+
+            financialEngineService.recordPaymentConfirmed(
+                    sellerOrder.getId(),
+                    sellerOrder.getTotalAmount(),
+                    BigDecimal.ZERO
+            );
+        }
+    }
+
     @Scheduled(fixedDelayString = "${app.payment.closed-order-sync-ms:60000}")
     @Transactional
     public void syncClosedOrders() {
@@ -413,6 +584,30 @@ public class PaymentService {
                         attempt.setCompletedAt(Instant.now());
                     }
                 });
+    }
+
+    private void cancelOtherOpenAttemptsAfterSuccess(
+            Payment payment,
+            PaymentAttempt winningAttempt,
+            Instant completedAt
+    ) {
+        for (PaymentAttempt other :
+                attempts.findByPaymentIdOrderByAttemptNumberAsc(payment.getId())) {
+            if (Objects.equals(other.getId(), winningAttempt.getId())) {
+                continue;
+            }
+
+            if (other.getStatus() == PaymentAttemptStatus.CREATED
+                    || other.getStatus() == PaymentAttemptStatus.SUBMITTED
+                    || other.getStatus() == PaymentAttemptStatus.PENDING) {
+                other.setStatus(PaymentAttemptStatus.CANCELLED);
+                other.setFailureCode("DARAJA_SUPERSEDED_BY_SUCCESS");
+                other.setFailureMessage(
+                        "Another M-PESA attempt for this payment was confirmed successfully."
+                );
+                other.setCompletedAt(completedAt);
+            }
+        }
     }
 
     private PaymentResponse response(Payment payment) {

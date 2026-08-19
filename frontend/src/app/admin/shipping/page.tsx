@@ -5,6 +5,7 @@ import { CheckCircle2, LoaderCircle, RefreshCw, Save, Truck } from "lucide-react
 import { RouteGuard } from "@/components/auth/route-guard";
 import { useAuth } from "@/components/auth/auth-provider";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
+import { adminNav } from "@/components/admin/admin-nav";
 import { formatKes } from "@/lib/catalog";
 import {
   fulfillmentLabel,
@@ -15,13 +16,6 @@ import {
   type ShipmentStatus,
   type ShippingZone,
 } from "@/lib/shipping";
-
-const adminNav = [
-  { label: "Overview", href: "/admin/dashboard" },
-  { label: "Shipping", href: "/admin/shipping" },
-  { label: "Sellers", href: "/admin/dashboard#sellers" },
-  { label: "Agents", href: "/admin/dashboard#agents" },
-];
 
 const nextStatus: Partial<Record<ShipmentStatus, ShipmentStatus>> = {
   READY_FOR_PICKUP: "PICKED_UP",

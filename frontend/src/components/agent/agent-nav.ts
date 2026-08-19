@@ -1,7 +1,9 @@
+import { Banknote, BookmarkCheck, LayoutDashboard, PackageSearch, UsersRound } from "lucide-react";
+
 export const agentNav = [
-  { label: "Overview", href: "/agent/dashboard" },
-  { label: "Products to promote", href: "/agent/marketplace" },
-  { label: "My promotions", href: "/agent/promotions" },
-  { label: "Referrals", href: "#referrals" },
-  { label: "Earnings", href: "#earnings" },
+  { label: "Overview", href: "/agent/dashboard", icon: LayoutDashboard },
+  { label: "Products to promote", href: "/agent/marketplace", icon: PackageSearch },
+  { label: "My promotions", href: "/agent/promotions", icon: BookmarkCheck },
+  { label: "Referrals", href: "#referrals", icon: UsersRound },
+  { label: "Earnings", href: "/agent/finance", icon: Banknote },
 ];

@@ -1,0 +1,43 @@
+package com.example.backend.finance.settlement;
+
+import com.example.backend.common.exception.ResourceNotFoundException;
+import com.example.backend.finance.engine.FinancialSnapshot;
+import com.example.backend.finance.engine.FinancialSnapshotRepository;
+import com.example.backend.finance.engine.SettlementStatus;
+import com.example.backend.profile.ProfileStatus;
+import com.example.backend.profile.VerificationStatus;
+import com.example.backend.profile.seller.*;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+
+@Service
+public class SellerSettlementService {
+    private final SellerSettlementRepository settlements; private final SellerSettlementEventRepository events;
+    private final FinancialSnapshotRepository snapshots; private final SellerProfileRepository sellers;
+    public SellerSettlementService(SellerSettlementRepository settlements,SellerSettlementEventRepository events,FinancialSnapshotRepository snapshots,SellerProfileRepository sellers){this.settlements=settlements;this.events=events;this.snapshots=snapshots;this.sellers=sellers;}
+
+    @Transactional
+    public SellerSettlement create(Long sellerOrderId,String destinationType,String destinationReference){
+        FinancialSnapshot s=snapshots.findBySellerOrderId(sellerOrderId).orElseThrow(()->new ResourceNotFoundException("Financial snapshot not found."));
+        if(s.getSettlementStatus()!=SettlementStatus.ELIGIBLE)throw new IllegalStateException("Seller order is not eligible for settlement.");
+        if(settlements.existsBySellerOrderIdAndStatusIn(sellerOrderId,List.of(SellerSettlementStatus.REQUESTED,SellerSettlementStatus.PROCESSING,SellerSettlementStatus.PAID)))throw new IllegalStateException("An active or completed settlement already exists for this seller order.");
+        if(destinationType==null||destinationType.isBlank()||destinationReference==null||destinationReference.isBlank())throw new IllegalArgumentException("Settlement destination is required.");
+        BigDecimal amount=s.getSellerProductAmount().add(s.getShippingFee()).subtract(s.getProcessingFee());
+        if(amount.signum()<=0)throw new IllegalStateException("Settlement amount must be positive.");
+        SellerSettlement x=new SellerSettlement();x.setFinancialSnapshot(s);x.setSellerOrder(s.getSellerOrder());x.setSeller(s.getSellerOrder().getSeller());x.setAmount(amount);x.setCurrency("KES");x.setDestinationType(destinationType.trim());x.setDestinationReference(destinationReference.trim());x.setStatus(SellerSettlementStatus.REQUESTED);x.setRequestedAt(Instant.now());SellerSettlement saved=settlements.saveAndFlush(x);addEvent(saved,"SETTLEMENT_REQUESTED","Settlement created for eligible seller proceeds.");return saved;
+    }
+    @Transactional public SellerSettlement markProcessing(Long id){SellerSettlement x=get(id);require(x,SellerSettlementStatus.REQUESTED,SellerSettlementStatus.FAILED);x.setStatus(SellerSettlementStatus.PROCESSING);x.setProcessingAt(Instant.now());addEvent(x,"SETTLEMENT_PROCESSING","Settlement processing started.");return x;}
+    @Transactional public SellerSettlement markFailed(Long id,String code,String message){SellerSettlement x=get(id);if(x.getStatus()==SellerSettlementStatus.PAID)throw new IllegalStateException("Paid settlement cannot fail.");x.setStatus(SellerSettlementStatus.FAILED);x.setFailureCode(code);x.setFailureMessage(message);x.setFailedAt(Instant.now());addEvent(x,"SETTLEMENT_FAILED",message);return x;}
+    @Transactional public SellerSettlement markPaid(Long id,String provider,String providerReference){SellerSettlement x=get(id);require(x,SellerSettlementStatus.REQUESTED,SellerSettlementStatus.PROCESSING);x.setStatus(SellerSettlementStatus.PAID);x.setProvider(provider);x.setProviderReference(providerReference);x.setPaidAt(Instant.now());FinancialSnapshot s=x.getFinancialSnapshot();s.setSettlementStatus(SettlementStatus.SETTLED);s.setSettledAt(Instant.now());addEvent(x,"SETTLEMENT_PAID","Seller settlement completed.");return x;}
+    @Transactional(readOnly=true) public List<SellerSettlement> sellerHistory(Jwt jwt){SellerProfile s=currentSeller(jwt);return settlements.findBySellerIdOrderByCreatedAtDesc(s.getId());}
+    @Transactional(readOnly=true) public List<SellerSettlement> adminAll(){return settlements.findAllByOrderByCreatedAtDesc();}
+    @Transactional(readOnly=true) public SellerSettlement adminGet(Long id){return get(id);}
+    private SellerSettlement get(Long id){return settlements.findById(id).orElseThrow(()->new ResourceNotFoundException("Seller settlement not found."));}
+    private SellerProfile currentSeller(Jwt jwt){SellerProfile s=sellers.findByUserId(Long.valueOf(jwt.getSubject())).orElseThrow(()->new ResourceNotFoundException("Seller profile not found."));if(s.getVerificationStatus()!=VerificationStatus.VERIFIED||s.getStatus()!=ProfileStatus.ACTIVE)throw new IllegalStateException("Seller account must be active and verified.");return s;}
+    private void addEvent(SellerSettlement x,String type,String note){SellerSettlementEvent e=new SellerSettlementEvent();e.setSettlement(x);e.setEventType(type);e.setNote(note);e.setOccurredAt(Instant.now());events.save(e);}
+    private void require(SellerSettlement x,SellerSettlementStatus...allowed){for(var s:allowed)if(x.getStatus()==s)return;throw new IllegalStateException("Invalid settlement state transition from "+x.getStatus()+".");}
+}

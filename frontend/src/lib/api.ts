@@ -55,6 +55,20 @@ export type AgentProfile = {
   updatedAt: string;
 };
 
+export type AdminUserResponse = {
+  id: number;
+  email: string;
+  phoneNumber: string | null;
+  firstName: string;
+  lastName: string;
+  status: string;
+  emailVerified: boolean;
+  phoneVerified: boolean;
+  roles: Role[];
+  createdAt: string;
+  updatedAt: string;
+};
+
 export class ApiError extends Error {
   status: number;
   code?: string;

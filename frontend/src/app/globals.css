@@ -26,6 +26,10 @@
   --color-amber: #fbbf24;
   --color-amber-dark: #d68d00;
   --color-surface-soft: #f3f4f6;
+  --color-sidebar: #071b2d;
+  --color-warm-border: #fde68a;
+  --color-success-border: #bbf7d0;
+  --color-danger-border: #fecaca;
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --radius-sm: calc(var(--radius) * .6);
@@ -50,8 +54,8 @@
   --accent: #fbbf24;
   --accent-foreground: #0d1b2a;
   --destructive: #dc2626;
-  --border: #e5e7eb;
-  --input: #e5e7eb;
+  --border: #e2e8f0;
+  --input: #e2e8f0;
   --ring: #16a34a;
   --radius: .75rem;
 }
@@ -69,10 +73,12 @@
   .section-heading-row { @apply flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between; }
   .section-title { @apply max-w-2xl text-2xl font-black tracking-[-0.035em] text-navy sm:text-3xl lg:text-4xl; }
   .eyebrow { @apply text-xs font-extrabold uppercase tracking-[0.18em] text-primary; }
-  .btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-extrabold shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2; }
+  .btn { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-extrabold shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-55; }
   .btn-primary { @apply bg-primary text-primary-foreground hover:bg-[#12863d]; }
   .btn-outline { @apply border border-primary/35 bg-white text-primary hover:bg-primary/5; }
   .btn-accent { @apply bg-amber text-navy hover:bg-[#f4b514]; }
+  .btn-ghost { @apply bg-transparent text-slate-700 shadow-none hover:bg-slate-100 hover:text-navy; }
+  .btn-danger { @apply border border-red-200 bg-white text-red-700 hover:border-red-300 hover:bg-red-50; }
   .icon-button { @apply grid size-10 place-items-center rounded-xl border border-border bg-white text-navy hover:border-primary/30 hover:bg-primary/5 hover:text-primary; }
   .metric-card { @apply rounded-2xl bg-surface-soft p-3; }
   .metric-card span { @apply block text-[10px] font-semibold text-muted-foreground; }
@@ -87,4 +93,161 @@
 @layer components {
   .field-label { @apply block text-sm font-bold text-navy; }
   .field-input { @apply mt-2 min-h-11 w-full rounded-xl border border-input bg-white px-3 py-2.5 text-sm font-medium text-navy outline-none transition placeholder:text-slate-400 focus:border-primary/60 focus:ring-2 focus:ring-primary/10; }
+}
+
+/* =========================================================
+   NexaMarket Dashboard Design System
+   Shared by Admin, Seller and Agent workspaces.
+   ========================================================= */
+@layer components {
+  /* Standard dashboard content card */
+  .dashboard-card {
+    @apply rounded-2xl border bg-white p-5 shadow-xs;
+  }
+
+  /* Standard larger dashboard section */
+  .dashboard-section {
+    @apply rounded-2xl border bg-white p-5 shadow-xs sm:p-6;
+  }
+
+  .dashboard-card-neutral { @apply border-border; }
+  .dashboard-card-accent { @apply border-[#fde68a]; }
+  .dashboard-card-success { @apply border-[#bbf7d0]; }
+  .dashboard-card-warning { @apply border-[#fde68a]; }
+  .dashboard-card-danger { @apply border-[#fecaca]; }
+
+  /* Normalize legacy role-page panels without changing their markup or behavior. */
+  .dashboard-workspace :is(section, article).border.bg-white {
+    @apply rounded-2xl border-border shadow-xs;
+  }
+
+  .dashboard-workspace :is(section, article).border.border-amber-200 {
+    @apply border-[#fde68a];
+  }
+
+  .dashboard-workspace :is(section, article).border.border-emerald-200 {
+    @apply border-[#bbf7d0];
+  }
+
+  .dashboard-workspace :is(section, article).border.border-red-200 {
+    @apply border-[#fecaca];
+  }
+
+  .metric-icon { @apply grid size-10 place-items-center rounded-xl; }
+  .metric-icon-neutral { @apply bg-slate-100 text-slate-700; }
+  .metric-icon-accent, .metric-icon-warning { @apply bg-amber-50 text-amber-700; }
+  .metric-icon-success { @apply bg-emerald-50 text-emerald-700; }
+  .metric-icon-danger { @apply bg-red-50 text-red-700; }
+
+  /* Dashboard metric typography */
+  .metric-label {
+    @apply text-sm font-semibold text-muted-foreground;
+  }
+
+  .metric-value {
+    @apply mt-2 text-2xl font-black tracking-tight text-navy;
+  }
+
+  .metric-note {
+    @apply mt-2 text-xs leading-5 text-muted-foreground;
+  }
+
+  /* Dashboard section headings */
+  .dashboard-section-title {
+    @apply text-lg font-black text-navy;
+  }
+
+  .dashboard-section-description {
+    @apply mt-1 text-sm leading-6 text-muted-foreground;
+  }
+
+  /* Standard status pill foundation */
+  .status-pill {
+    @apply inline-flex items-center rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-wider;
+  }
+
+  /* Standard empty state */
+  .empty-state {
+    @apply rounded-3xl border border-dashed border-border bg-white p-8 text-center text-sm text-muted-foreground;
+  }
+
+  /* Standard error state */
+  .error-state {
+    @apply rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-bold text-red-700;
+  }
+}
+
+/* =========================================================
+   NexaMarket Status + Data Table System
+   ========================================================= */
+@layer components {
+  /* Status foundation */
+  .status-pill {
+    @apply inline-flex items-center rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-wider;
+  }
+
+  .status-success {
+    @apply border-emerald-200 bg-emerald-50 text-emerald-700;
+  }
+
+  .status-warning {
+    @apply border-amber-200 bg-amber-50 text-amber-800;
+  }
+
+  .status-danger {
+    @apply border-red-200 bg-red-50 text-red-700;
+  }
+
+  .status-neutral {
+    @apply border-slate-200 bg-slate-50 text-slate-600;
+  }
+
+  .status-primary {
+    @apply border-primary/20 bg-primary/8 text-primary;
+  }
+
+  .status-information {
+    @apply border-blue-200 bg-blue-50 text-blue-700;
+  }
+
+  /* Data-table container */
+  .data-table-shell {
+    @apply overflow-x-auto rounded-2xl border border-border bg-white;
+  }
+
+  .data-table {
+    @apply min-w-full text-sm;
+  }
+
+  .data-table-head {
+    @apply border-b border-border bg-surface-soft text-left;
+  }
+
+  .data-table-head-row {
+    @apply text-xs font-black uppercase tracking-wider text-muted-foreground;
+  }
+
+  .data-table-th {
+    @apply p-4;
+  }
+
+  .data-table-row {
+    @apply border-b border-border transition-colors last:border-0 hover:bg-primary/[0.025];
+  }
+
+  .data-table-cell {
+    @apply p-4;
+  }
+
+  .data-table-key {
+    @apply font-bold text-navy;
+  }
+
+  .data-table-value {
+    @apply font-black text-navy;
+  }
+
+  .data-table-muted {
+    @apply text-muted-foreground;
+  }
 }
