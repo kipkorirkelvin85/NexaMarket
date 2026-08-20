@@ -10,6 +10,7 @@ import { useCart } from "@/components/cart/cart-provider";
 import { Footer } from "@/components/marketplace/footer";
 import { Navbar } from "@/components/marketplace/navbar";
 import { firstImage, formatKes, fulfillmentLabels, getPublicProduct, PublicProduct, PublicVariant } from "@/lib/catalog";
+import { ReportSafetyDialog } from "@/components/safety/report-safety-dialog";
 
 export default function ProductDetailPage() {
   const params = useParams<{ slug: string }>();
@@ -119,7 +120,7 @@ export default function ProductDetailPage() {
           {cartError&&<div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">{cartError}</div>}
           {added&&<div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-bold text-emerald-800"><span className="flex items-center gap-2"><Check className="size-4"/>Added to cart.</span><Link href="/cart" className="underline">View cart</Link></div>}
 
-          <div className="mt-7 grid gap-3 sm:grid-cols-2"><button type="button" onClick={()=>void handleAddToCart()} disabled={adding||authLoading||!selectedVariant||selectedVariant.availableQuantity<1} className="btn btn-primary">{adding?<LoaderCircle className="size-4 animate-spin"/>:<ShoppingCart className="size-4"/>}{!user?"Sign in to buy":selectedVariant?.availableQuantity?"Add to cart":"Out of stock"}</button><button type="button" onClick={handleContactSeller} className="btn btn-outline"><MessageCircle className="size-4"/>Contact seller</button></div>
+          <div className="mt-7 grid gap-3 sm:grid-cols-2"><button type="button" onClick={()=>void handleAddToCart()} disabled={adding||authLoading||!selectedVariant||selectedVariant.availableQuantity<1} className="btn btn-primary">{adding?<LoaderCircle className="size-4 animate-spin"/>:<ShoppingCart className="size-4"/>}{!user?"Sign in to buy":selectedVariant?.availableQuantity?"Add to cart":"Out of stock"}</button><button type="button" onClick={handleContactSeller} className="btn btn-outline"><MessageCircle className="size-4"/>Contact seller</button></div>{user?.roles.includes("BUYER")&&<div className="mt-4"><ReportSafetyDialog entityType="PRODUCT" entityId={product.id} related={{relatedProductId:product.id}} label="Report product or seller"/></div>}
           <div className="mt-5 flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-bold text-emerald-800"><ShieldCheck className="size-5"/>Your cart validates live stock and pricing with NexaMarket before checkout.</div>
         </section>
       </div>

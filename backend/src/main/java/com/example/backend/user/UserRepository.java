@@ -6,6 +6,8 @@ import org.springframework.data.jpa.repository.Query;
 
 import java.util.List;
 import java.util.Optional;
+import com.example.backend.role.RoleName;
+import org.springframework.data.repository.query.Param;
 
 public interface UserRepository extends JpaRepository<User, Long> {
 
@@ -24,4 +26,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByEmailIgnoreCase(String email);
 
     boolean existsByPhoneNumber(String phoneNumber);
+
+    @EntityGraph(attributePaths = "roles")
+    @Query("select distinct u from User u join u.roles r where r.name = :roleName and u.status = com.example.backend.user.UserStatus.ACTIVE")
+    List<User> findActiveUsersByRoleName(@Param("roleName") RoleName roleName);
 }

@@ -9,6 +9,9 @@ import com.example.backend.profile.dto.AgentProfileResponse;
 import com.example.backend.profile.dto.SellerProfileResponse;
 import com.example.backend.profile.seller.SellerProfile;
 import com.example.backend.profile.seller.SellerProfileRepository;
+import com.example.backend.notification.NotificationService;
+import com.example.backend.notification.NotificationSeverity;
+import com.example.backend.notification.NotificationType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,13 +23,16 @@ public class AdminProfileService {
 
     private final SellerProfileRepository sellerProfileRepository;
     private final AgentProfileRepository agentProfileRepository;
+    private final NotificationService notificationService;
 
     public AdminProfileService(
             SellerProfileRepository sellerProfileRepository,
-            AgentProfileRepository agentProfileRepository
+            AgentProfileRepository agentProfileRepository,
+            NotificationService notificationService
     ) {
         this.sellerProfileRepository = sellerProfileRepository;
         this.agentProfileRepository = agentProfileRepository;
+        this.notificationService = notificationService;
     }
 
     @Transactional(readOnly = true)
@@ -61,16 +67,38 @@ public class AdminProfileService {
         validateDecision(request.verificationStatus());
         SellerProfile profile = sellerProfileRepository.findById(sellerProfileId)
                 .orElseThrow(() -> new ResourceNotFoundException("Seller profile could not be found."));
+        if (profile.getVerificationStatus() == request.verificationStatus()) return toSellerResponse(profile);
         profile.setVerificationStatus(request.verificationStatus());
-        return toSellerResponse(sellerProfileRepository.saveAndFlush(profile));
+        SellerProfile saved = sellerProfileRepository.saveAndFlush(profile);
+        notificationService.notifyUser(saved.getUser().getId(), NotificationType.ACCOUNT,
+                request.verificationStatus() == VerificationStatus.VERIFIED ? NotificationSeverity.SUCCESS : NotificationSeverity.ERROR,
+                request.verificationStatus() == VerificationStatus.VERIFIED ? "Seller account verified" : "Seller verification declined",
+                request.verificationStatus() == VerificationStatus.VERIFIED
+                        ? "Your seller profile is verified and ready to use."
+                        : "Your seller verification was declined. Review your profile before trying again.",
+                "SELLER_PROFILE", saved.getId().toString(),
+                request.verificationStatus() == VerificationStatus.VERIFIED ? "/seller/dashboard" : "/seller/verification-rejected",
+                null, "seller-verification:" + saved.getId() + ":" + request.verificationStatus());
+        return toSellerResponse(saved);
     }
 
     public AgentProfileResponse decideAgentVerification(Long agentProfileId, VerificationDecisionRequest request) {
         validateDecision(request.verificationStatus());
         AgentProfile profile = agentProfileRepository.findById(agentProfileId)
                 .orElseThrow(() -> new ResourceNotFoundException("Agent profile could not be found."));
+        if (profile.getVerificationStatus() == request.verificationStatus()) return toAgentResponse(profile);
         profile.setVerificationStatus(request.verificationStatus());
-        return toAgentResponse(agentProfileRepository.saveAndFlush(profile));
+        AgentProfile saved = agentProfileRepository.saveAndFlush(profile);
+        notificationService.notifyUser(saved.getUser().getId(), NotificationType.ACCOUNT,
+                request.verificationStatus() == VerificationStatus.VERIFIED ? NotificationSeverity.SUCCESS : NotificationSeverity.ERROR,
+                request.verificationStatus() == VerificationStatus.VERIFIED ? "Agent account verified" : "Agent verification declined",
+                request.verificationStatus() == VerificationStatus.VERIFIED
+                        ? "Your agent profile is verified and ready to use."
+                        : "Your agent verification was declined. Review your profile before trying again.",
+                "AGENT_PROFILE", saved.getId().toString(),
+                request.verificationStatus() == VerificationStatus.VERIFIED ? "/agent/dashboard" : "/agent/verification-rejected",
+                null, "agent-verification:" + saved.getId() + ":" + request.verificationStatus());
+        return toAgentResponse(saved);
     }
 
     private static void validateDecision(VerificationStatus status) {

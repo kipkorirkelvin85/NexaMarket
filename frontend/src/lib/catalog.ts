@@ -11,6 +11,7 @@ export type CategoryAttribute = {
   type: AttributeType;
   required: boolean;
   filterable: boolean;
+  active: boolean;
   optionsJson: string | null;
   displayOrder: number;
 };
@@ -39,6 +40,9 @@ export type SellerProduct = {
   agentCommission: number;
   fulfillmentType: FulfillmentType;
   status: ProductStatus;
+  moderationReason: string | null;
+  moderationMessage: string | null;
+  suspendedAt: string | null;
   imageUrls: string[];
   attributes: Record<string, string>;
   createdAt: string | null;

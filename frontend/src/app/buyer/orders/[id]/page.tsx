@@ -20,6 +20,7 @@ import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { buyerNav } from "@/components/buyer/buyer-nav";
 import { formatKes } from "@/lib/catalog";
 import { BuyerRefundPanel } from "@/components/refunds/buyer-refund-panel";
+import { ReportSafetyDialog } from "@/components/safety/report-safety-dialog";
 import {
   fulfillmentLabel,
   shipmentStatusClasses,
@@ -202,6 +203,7 @@ export default function BuyerOrderDetailPage() {
           >
             ← Back to orders
           </Link>
+          {order && <div className="mt-3 flex flex-wrap gap-4">{order.sellerOrders.map((sellerOrder) => <ReportSafetyDialog key={sellerOrder.id} entityType="SELLER_ORDER" entityId={sellerOrder.id} subjectKind="SELLER" related={{relatedOrderId:order.id,relatedSellerOrderId:sellerOrder.id}} label={`Report ${sellerOrder.sellerName}`} />)}</div>}
 
           {error && (
             <div className="mt-5 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-bold text-red-700">

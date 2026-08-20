@@ -14,6 +14,9 @@ import com.example.backend.profile.seller.SellerProfileRepository;
 import com.example.backend.user.User;
 import com.example.backend.user.UserRepository;
 import com.example.backend.user.UserStatus;
+import com.example.backend.notification.NotificationService;
+import com.example.backend.notification.NotificationSeverity;
+import com.example.backend.notification.NotificationType;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +32,7 @@ public class InquiryService {
     private final ProductImageRepository images;
     private final SellerProfileRepository sellers;
     private final UserRepository users;
+    private final NotificationService notificationService;
 
     public InquiryService(
             ProductInquiryRepository inquiries,
@@ -36,7 +40,8 @@ public class InquiryService {
             ProductRepository products,
             ProductImageRepository images,
             SellerProfileRepository sellers,
-            UserRepository users
+            UserRepository users,
+            NotificationService notificationService
     ) {
         this.inquiries = inquiries;
         this.messages = messages;
@@ -44,6 +49,7 @@ public class InquiryService {
         this.images = images;
         this.sellers = sellers;
         this.users = users;
+        this.notificationService = notificationService;
     }
 
     @Transactional
@@ -70,7 +76,8 @@ public class InquiryService {
         inquiry.setUpdatedAt(now);
         inquiry = inquiries.save(inquiry);
 
-        addMessage(inquiry, buyer, InquirySenderType.BUYER, request.message());
+        ProductInquiryMessage message = addMessage(inquiry, buyer, InquirySenderType.BUYER, request.message());
+        notifySeller(inquiry, message);
         return detail(inquiry);
     }
 
@@ -93,7 +100,8 @@ public class InquiryService {
         ProductInquiry inquiry = inquiries.findByIdAndBuyerId(inquiryId, buyer.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Inquiry not found."));
         ensureOpen(inquiry);
-        addMessage(inquiry, buyer, InquirySenderType.BUYER, request.message());
+        ProductInquiryMessage message = addMessage(inquiry, buyer, InquirySenderType.BUYER, request.message());
+        notifySeller(inquiry, message);
         inquiry.setStatus(InquiryStatus.OPEN);
         inquiry.setUpdatedAt(Instant.now());
         return detail(inquiries.save(inquiry));
@@ -130,7 +138,11 @@ public class InquiryService {
         ProductInquiry inquiry = inquiries.findByIdAndSellerId(inquiryId, seller.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Inquiry not found."));
         ensureOpen(inquiry);
-        addMessage(inquiry, seller.getUser(), InquirySenderType.SELLER, request.message());
+        ProductInquiryMessage message = addMessage(inquiry, seller.getUser(), InquirySenderType.SELLER, request.message());
+        notificationService.notifyUser(inquiry.getBuyer().getId(), NotificationType.INQUIRY, NotificationSeverity.INFO,
+                "New seller response", seller.getBusinessName() + " responded to your inquiry about " + inquiry.getProduct().getName() + ".",
+                "INQUIRY", inquiry.getId().toString(), "/buyer/inquiries/" + inquiry.getId(), null,
+                "inquiry-message:" + message.getId() + ":buyer");
         inquiry.setStatus(InquiryStatus.RESPONDED);
         inquiry.setUpdatedAt(Instant.now());
         return detail(inquiries.save(inquiry));
@@ -166,6 +178,13 @@ public class InquiryService {
         message.setMessageBody(body.trim());
         message.setCreatedAt(Instant.now());
         return messages.save(message);
+    }
+
+    private void notifySeller(ProductInquiry inquiry, ProductInquiryMessage message) {
+        notificationService.notifyUser(inquiry.getSeller().getUser().getId(), NotificationType.INQUIRY, NotificationSeverity.INFO,
+                "New buyer inquiry", "A buyer sent a message about " + inquiry.getProduct().getName() + ".",
+                "INQUIRY", inquiry.getId().toString(), "/seller/inquiries/" + inquiry.getId(), null,
+                "inquiry-message:" + message.getId() + ":seller");
     }
 
     private User currentUser(Jwt jwt) {

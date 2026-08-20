@@ -9,4 +9,5 @@ public interface AgentPromotionRepository extends JpaRepository<AgentPromotion, 
     Optional<AgentPromotion> findByAgentIdAndProductId(Long agentId, Long productId);
     List<AgentPromotion> findAllByAgentIdAndStatusOrderByUpdatedAtDesc(Long agentId, AgentPromotionStatus status);
     boolean existsByAgentIdAndProductIdAndStatus(Long agentId, Long productId, AgentPromotionStatus status);
+    List<AgentPromotion> findByProductIdAndStatus(Long productId, AgentPromotionStatus status);
 }

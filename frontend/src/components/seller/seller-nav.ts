@@ -1,4 +1,4 @@
-import { Banknote, Boxes, CirclePlus, LayoutDashboard, MessageCircle, PackageCheck, RotateCcw, Truck } from "lucide-react";
+import { Banknote, Boxes, ChartNoAxesCombined, CirclePlus, LayoutDashboard, MessageCircle, PackageCheck, RotateCcw, Truck } from "lucide-react";
 
 export const sellerNav = [
   { label: "Overview", href: "/seller/dashboard", icon: LayoutDashboard },
@@ -9,4 +9,5 @@ export const sellerNav = [
   { label: "Orders", href: "/seller/orders", icon: PackageCheck },
   { label: "Refunds", href: "/seller/refunds", icon: RotateCcw },
   { label: "Earnings", href: "/seller/finance", icon: Banknote },
+  { label: "Analytics", href: "/seller/analytics", icon: ChartNoAxesCombined },
 ];

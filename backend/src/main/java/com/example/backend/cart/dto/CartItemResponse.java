@@ -20,6 +20,7 @@ public record CartItemResponse(
         int quantity,
         int availableQuantity,
         boolean stockSufficient,
+        String availabilityMessage,
         BigDecimal unitPrice,
         BigDecimal lineSubtotal,
         FulfillmentType fulfillmentType

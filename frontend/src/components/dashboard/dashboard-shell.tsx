@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 import { NexaLogo } from "@/components/marketplace/logo";
 import { useAuth } from "@/components/auth/auth-provider";
+import { NotificationBell } from "@/components/dashboard/notification-bell";
 
 export type NavItem = { label: string; href: string; icon?: LucideIcon };
 
@@ -126,6 +127,7 @@ export function DashboardShell({
           <div className="hidden lg:block"><p className="text-xs font-black uppercase tracking-[0.16em] text-primary">NexaMarket workspace</p></div>
 
           <div className="flex items-center gap-3">
+            <NotificationBell />
             <div className="hidden text-right sm:block">
               <p className="text-sm font-black text-navy">
                 {user?.firstName} {user?.lastName}

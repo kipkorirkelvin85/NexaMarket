@@ -1,0 +1,4 @@
+package com.example.backend.trustsafety;
+import org.springframework.beans.factory.annotation.Value; import org.springframework.stereotype.Component;
+@Component public class RiskProperties { public final int failedPaymentCount; public final int failedPaymentWindowHours; public final int uniqueReportersHigh; public final int duplicateReportWindowHours; public final int consolidationWindowDays; public final int repeatedFailureCount;
+ public RiskProperties(@Value("${app.risk.failed-payment-count:3}") int fpc,@Value("${app.risk.failed-payment-window-hours:24}") int fpw,@Value("${app.risk.unique-reporters-high:3}") int ur,@Value("${app.risk.duplicate-report-window-hours:24}") int dr,@Value("${app.risk.case-consolidation-days:90}") int cd,@Value("${app.risk.repeated-failure-count:3}") int rf){failedPaymentCount=fpc;failedPaymentWindowHours=fpw;uniqueReportersHigh=ur;duplicateReportWindowHours=dr;consolidationWindowDays=cd;repeatedFailureCount=rf;}}

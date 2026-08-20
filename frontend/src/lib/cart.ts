@@ -15,6 +15,7 @@ export type CartItem = {
   quantity: number;
   availableQuantity: number;
   stockSufficient: boolean;
+  availabilityMessage: string | null;
   unitPrice: number;
   lineSubtotal: number;
   fulfillmentType: FulfillmentType;

@@ -10,6 +10,10 @@ import com.example.backend.payment.daraja.dto.DarajaStkPushResponse;
 import com.example.backend.payment.daraja.dto.DarajaStkQueryResponse;
 import com.example.backend.payment.daraja.dto.DarajaStkCallbackRequest;
 import com.example.backend.user.*;
+import com.example.backend.notification.NotificationService;
+import com.example.backend.notification.NotificationSeverity;
+import com.example.backend.notification.NotificationType;
+import com.example.backend.trustsafety.RiskDetectionService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -33,6 +37,8 @@ public class PaymentService {
     private final UserRepository users;
     private final DarajaStkClient darajaStkClient;
     private final DarajaStkQueryClient darajaStkQueryClient;
+    private final NotificationService notificationService;
+    private final RiskDetectionService riskDetectionService;
 
     @Value("${app.payment.daraja-reconcile-after-seconds:60}")
     private long darajaReconcileAfterSeconds = 60;
@@ -45,7 +51,9 @@ public class PaymentService {
             FinancialEngineService financialEngineService,
             UserRepository users,
             DarajaStkClient darajaStkClient,
-            DarajaStkQueryClient darajaStkQueryClient
+            DarajaStkQueryClient darajaStkQueryClient,
+            NotificationService notificationService,
+            RiskDetectionService riskDetectionService
     ) {
         this.payments = payments;
         this.attempts = attempts;
@@ -55,6 +63,8 @@ public class PaymentService {
         this.users = users;
         this.darajaStkClient = darajaStkClient;
         this.darajaStkQueryClient = darajaStkQueryClient;
+        this.notificationService = notificationService;
+        this.riskDetectionService = riskDetectionService;
     }
 
     @Transactional
@@ -292,7 +302,9 @@ public class PaymentService {
         // callback that arrives after a retry has started is recorded on that old
         // attempt, but it cannot overwrite the current payment lifecycle.
         if (isLatestAttempt) {
+            boolean transitioned = payment.getStatus() != PaymentStatus.FAILED;
             payment.setStatus(PaymentStatus.FAILED);
+            if (transitioned) notifyPaymentFailed(payment, attempt);
         }
     }
 
@@ -350,6 +362,8 @@ public class PaymentService {
             );
         }
 
+        notifyPaymentSucceeded(payment, orderSellerOrders);
+
         return response(payment);
     }
 
@@ -373,7 +387,9 @@ public class PaymentService {
         attempt.setFailureCode(request.failureCode().trim());
         attempt.setFailureMessage(request.failureMessage().trim());
         attempt.setCompletedAt(Instant.now());
+        boolean transitioned = payment.getStatus() != PaymentStatus.FAILED;
         payment.setStatus(PaymentStatus.FAILED);
+        if (transitioned) notifyPaymentFailed(payment, attempt);
 
         return response(payment);
     }
@@ -500,7 +516,9 @@ public class PaymentService {
 
         if (Objects.equals(latestAttempt.getId(), attempt.getId())
                 && payment.getStatus() != PaymentStatus.PAID) {
+            boolean transitioned = payment.getStatus() != PaymentStatus.FAILED;
             payment.setStatus(PaymentStatus.FAILED);
+            if (transitioned) notifyPaymentFailed(payment, attempt);
         }
     }
 
@@ -549,6 +567,34 @@ public class PaymentService {
                     BigDecimal.ZERO
             );
         }
+        notifyPaymentSucceeded(payment, rows);
+    }
+
+    private void notifyPaymentSucceeded(Payment payment, List<SellerOrder> rows) {
+        MarketplaceOrder order = payment.getOrder();
+        notificationService.notifyUser(payment.getBuyer().getId(), NotificationType.PAYMENT, NotificationSeverity.SUCCESS,
+                "Payment confirmed", "Payment for order " + order.getOrderNumber() + " has been confirmed.",
+                "ORDER", order.getId().toString(), "/buyer/orders/" + order.getId(), null,
+                "payment:" + payment.getId() + ":PAID:buyer");
+        notificationService.notifyUser(payment.getBuyer().getId(), NotificationType.ORDER, NotificationSeverity.SUCCESS,
+                "Order confirmed", "Order " + order.getOrderNumber() + " is confirmed and being prepared.",
+                "ORDER", order.getId().toString(), "/buyer/orders/" + order.getId(), null,
+                "order:" + order.getId() + ":PAID:buyer");
+        for (SellerOrder sellerOrder : rows) {
+            notificationService.notifyUser(sellerOrder.getSeller().getUser().getId(), NotificationType.ORDER, NotificationSeverity.SUCCESS,
+                    "New order received", "Paid order " + order.getOrderNumber() + " is awaiting preparation.",
+                    "SELLER_ORDER", sellerOrder.getId().toString(), "/seller/orders/" + sellerOrder.getId(), null,
+                    "seller-order:" + sellerOrder.getId() + ":NEW:seller");
+        }
+    }
+
+    private void notifyPaymentFailed(Payment payment, PaymentAttempt attempt) {
+        MarketplaceOrder order = payment.getOrder();
+        notificationService.notifyUser(payment.getBuyer().getId(), NotificationType.PAYMENT, NotificationSeverity.ERROR,
+                "Payment failed", "Payment for order " + order.getOrderNumber() + " did not complete. You can try again.",
+                "PAYMENT", payment.getId().toString(), "/buyer/orders/" + order.getId(), null,
+                "payment-attempt:" + attempt.getId() + ":FAILED:buyer");
+        riskDetectionService.paymentFailed(payment, attempt);
     }
 
     @Scheduled(fixedDelayString = "${app.payment.closed-order-sync-ms:60000}")

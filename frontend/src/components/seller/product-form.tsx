@@ -29,11 +29,13 @@ export function ProductForm({ product }: Props) {
     let active = true;
     void getCategories().then((data) => {
       if (!active) return;
-      setCategories(data.filter((c) => c.active));
+      const selectable = data.filter((c) => c.active);
+      if (product && !selectable.some((c) => c.id === product.categoryId)) selectable.push({ id: product.categoryId, parentId: null, name: `${product.categoryName} (inactive; retained)`, slug: "inactive-existing-category", description: "Existing product category", displayOrder: Number.MAX_SAFE_INTEGER, active: false, attributes: [] });
+      setCategories(selectable);
       if (!categoryId && data.length) setCategoryId(data[0].id);
     }).catch((err) => { if (active) setError(err instanceof Error ? err.message : "Unable to load categories."); });
     return () => { active = false; };
-  }, [categoryId]);
+  }, [categoryId, product]);
 
   const selectedCategory = useMemo(() => categories.find((c) => c.id === categoryId), [categories, categoryId]);
 

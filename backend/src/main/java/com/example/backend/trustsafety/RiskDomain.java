@@ -1,0 +1,1 @@
+package com.example.backend.trustsafety; public enum RiskDomain { PAYMENT, REFUND, REFERRAL, SELLER, BUYER, AGENT, PAYOUT, SETTLEMENT, FULFILMENT, ACCOUNT, PRODUCT, INQUIRY, SYSTEM }

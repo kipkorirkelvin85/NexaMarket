@@ -9,6 +9,7 @@ public class CategoryAttributeDefinition {
  @Enumerated(EnumType.STRING) @Column(nullable=false,length=20) private AttributeType type;
  @Column(nullable=false) private boolean required;
  @Column(name="filterable",nullable=false) private boolean filterable;
+ @Column(nullable=false) private boolean active=true;
  @Column(name="options_json",columnDefinition="TEXT") private String optionsJson;
  @Column(name="display_order",nullable=false) private int displayOrder;
 }

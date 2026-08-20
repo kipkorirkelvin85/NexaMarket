@@ -15,6 +15,10 @@ import com.example.backend.profile.seller.SellerProfileRepository;
 import com.example.backend.refund.dto.RefundDtos.*;
 import com.example.backend.user.User;
 import com.example.backend.user.UserRepository;
+import com.example.backend.notification.NotificationService;
+import com.example.backend.notification.NotificationSeverity;
+import com.example.backend.notification.NotificationType;
+import com.example.backend.trustsafety.RiskDetectionService;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,6 +51,8 @@ public class RefundService {
     private final FinancialEngineService financialEngine;
     private final UserRepository users;
     private final SellerProfileRepository sellers;
+    private final NotificationService notificationService;
+    private final RiskDetectionService riskDetectionService;
 
     public RefundService(
             RefundRequestRepository refunds,
@@ -61,7 +67,9 @@ public class RefundService {
             FinancialSnapshotRepository snapshots,
             FinancialEngineService financialEngine,
             UserRepository users,
-            SellerProfileRepository sellers
+            SellerProfileRepository sellers,
+            NotificationService notificationService,
+            RiskDetectionService riskDetectionService
     ) {
         this.refunds = refunds;
         this.events = events;
@@ -76,6 +84,8 @@ public class RefundService {
         this.financialEngine = financialEngine;
         this.users = users;
         this.sellers = sellers;
+        this.notificationService = notificationService;
+        this.riskDetectionService = riskDetectionService;
     }
 
     @Transactional
@@ -113,6 +123,19 @@ public class RefundService {
         if (request.evidence() != null) {
             for (EvidenceRequest item : request.evidence()) addEvidence(saved, item);
         }
+        notifyRefund(saved, RefundRequestStatus.REQUESTED, NotificationSeverity.WARNING, "Refund request submitted",
+                "Refund " + saved.getRequestNumber() + " was submitted and is awaiting review.");
+        for (SellerOrder sellerOrder : sellerOrders.findByOrderIdOrderByIdAsc(order.getId())) {
+            notificationService.notifyUser(sellerOrder.getSeller().getUser().getId(), NotificationType.REFUND, NotificationSeverity.WARNING,
+                    "Refund requested", "Refund " + saved.getRequestNumber() + " was requested for order " + order.getOrderNumber() + ".",
+                    "REFUND_REQUEST", saved.getId().toString(), "/seller/refunds", null,
+                    "refund:" + saved.getId() + ":REQUESTED:seller:" + sellerOrder.getSeller().getId());
+        }
+        notificationService.notifyActiveAdmins(NotificationType.REFUND, NotificationSeverity.WARNING,
+                "Refund awaiting review", "Refund " + saved.getRequestNumber() + " requires review.",
+                "REFUND_REQUEST", saved.getId().toString(), "/admin/refunds/" + saved.getId(), null,
+                "refund:" + saved.getId() + ":REQUESTED");
+        riskDetectionService.refundRequested(saved);
         return response(saved);
     }
 
@@ -155,6 +178,8 @@ public class RefundService {
         r.setReviewedAt(Instant.now());
         r.setAdminNote(clean(request.adminNote()));
         addEvent(r, "REFUND_UNDER_REVIEW", r.getAdminNote());
+        notifyRefund(r, RefundRequestStatus.UNDER_REVIEW, NotificationSeverity.INFO, "Refund under review",
+                "Refund " + r.getRequestNumber() + " is now under review.");
         return response(r);
     }
 
@@ -174,6 +199,9 @@ public class RefundService {
         r.setApprovedAt(Instant.now());
         createAllocations(r, approved);
         addEvent(r, "REFUND_APPROVED", "Approved for " + approved + " " + r.getCurrency() + "." + noteSuffix(r.getAdminNote()));
+        notifyRefund(r, RefundRequestStatus.APPROVED, NotificationSeverity.SUCCESS, "Refund approved",
+                "Refund " + r.getRequestNumber() + " was approved for " + approved + " " + r.getCurrency() + ".");
+        notifyRefundSellers(r, RefundRequestStatus.APPROVED, NotificationSeverity.WARNING, "Refund approved");
         return response(r);
     }
 
@@ -186,6 +214,8 @@ public class RefundService {
         r.setReviewedAt(r.getReviewedAt() == null ? Instant.now() : r.getReviewedAt());
         r.setRejectedAt(Instant.now());
         addEvent(r, "REFUND_REJECTED", r.getAdminNote());
+        notifyRefund(r, RefundRequestStatus.REJECTED, NotificationSeverity.ERROR, "Refund rejected",
+                "Refund " + r.getRequestNumber() + " was not approved.");
         return response(r);
     }
 
@@ -196,6 +226,8 @@ public class RefundService {
         r.setStatus(RefundRequestStatus.PROCESSING);
         r.setProcessingAt(Instant.now());
         addEvent(r, "REFUND_PROCESSING", "Refund processing started.");
+        notifyRefund(r, RefundRequestStatus.PROCESSING, NotificationSeverity.WARNING, "Refund processing",
+                "Refund " + r.getRequestNumber() + " is being processed.");
         return response(r);
     }
 
@@ -229,6 +261,9 @@ public class RefundService {
         r.setStatus(RefundRequestStatus.COMPLETED);
         r.setCompletedAt(Instant.now());
         addEvent(r, "REFUND_COMPLETED", "Refund completed via " + r.getProvider() + ". Reference: " + r.getProviderReference() + ".");
+        notifyRefund(r, RefundRequestStatus.COMPLETED, NotificationSeverity.SUCCESS, "Refund completed",
+                "Refund " + r.getRequestNumber() + " has been completed.");
+        notifyRefundSellers(r, RefundRequestStatus.COMPLETED, NotificationSeverity.SUCCESS, "Refund completed");
         return response(r);
     }
 
@@ -275,6 +310,23 @@ public class RefundService {
                 e.setSettlement(s); e.setEventType("SETTLEMENT_CANCELLED_FOR_REFUND"); e.setNote(reason); e.setOccurredAt(Instant.now()); settlementEvents.save(e);
             }
         }
+    }
+
+    private void notifyRefund(RefundRequest refund, RefundRequestStatus status, NotificationSeverity severity,
+                              String title, String message) {
+        notificationService.notifyUser(refund.getBuyer().getId(), NotificationType.REFUND, severity, title, message,
+                "REFUND_REQUEST", refund.getId().toString(), "/buyer/refunds", null,
+                "refund:" + refund.getId() + ":" + status + ":buyer");
+    }
+
+    private void notifyRefundSellers(RefundRequest refund, RefundRequestStatus status,
+                                     NotificationSeverity severity, String title) {
+        allocations.findByRefundRequestIdOrderByIdAsc(refund.getId()).stream()
+                .map(a -> a.getSellerOrder().getSeller()).distinct().forEach(seller ->
+                        notificationService.notifyUser(seller.getUser().getId(), NotificationType.REFUND, severity, title,
+                                "Refund " + refund.getRequestNumber() + " for order " + refund.getOrder().getOrderNumber() + " is " + status.name().toLowerCase().replace('_', ' ') + ".",
+                                "REFUND_REQUEST", refund.getId().toString(), "/seller/refunds", null,
+                                "refund:" + refund.getId() + ":" + status + ":seller:" + seller.getId()));
     }
 
     private RefundResponse response(RefundRequest r) {

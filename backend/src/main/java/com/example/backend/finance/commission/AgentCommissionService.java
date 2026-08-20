@@ -6,6 +6,8 @@ import com.example.backend.finance.wallet.AgentWalletEntry;
 import com.example.backend.finance.wallet.AgentWalletEntryType;
 import com.example.backend.finance.wallet.AgentWalletRepository;
 import com.example.backend.order.SellerOrder;
+import com.example.backend.notification.*;
+import com.example.backend.trustsafety.RiskDetectionService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
@@ -16,9 +18,11 @@ public class AgentCommissionService {
     private final AgentCommissionRepository commissions;
     private final AgentCommissionEventRepository events;
     private final AgentWalletRepository wallet;
+    private final NotificationService notifications;
+    private final RiskDetectionService riskDetection;
 
-    public AgentCommissionService(AgentCommissionRepository commissions, AgentCommissionEventRepository events, AgentWalletRepository wallet) {
-        this.commissions = commissions; this.events = events; this.wallet = wallet;
+    public AgentCommissionService(AgentCommissionRepository commissions, AgentCommissionEventRepository events, AgentWalletRepository wallet, NotificationService notifications, RiskDetectionService riskDetection) {
+        this.commissions = commissions; this.events = events; this.wallet = wallet; this.notifications = notifications; this.riskDetection = riskDetection;
     }
 
     @Transactional
@@ -36,6 +40,8 @@ public class AgentCommissionService {
             n.setAmount(snapshot.getAgentCommission()); n.setCurrency("KES"); n.setStatus(AgentCommissionStatus.PENDING);
             AgentCommission saved = commissions.saveAndFlush(n);
             addEvent(saved, "COMMISSION_CREATED", "Commission entitlement created from snapshotted order attribution.");
+            notifyAgent(saved, NotificationSeverity.INFO, "Attributed order recorded",
+                    "Order " + saved.getMarketplaceOrder().getOrderNumber() + " was attributed to your promotion.", "CREATED", "/agent/performance");
             return saved;
         });
         if (snapshot.getCollectionStatus() == CollectionStatus.PAID && c.getStatus() == AgentCommissionStatus.PENDING) {
@@ -47,6 +53,8 @@ public class AgentCommissionService {
             if (c.getConfirmedAt() == null) c.setConfirmedAt(Instant.now());
             c.setStatus(AgentCommissionStatus.AVAILABLE); c.setAvailableAt(Instant.now());
             addEvent(c, "COMMISSION_AVAILABLE", "Payment and delivery conditions satisfied.");
+            notifyAgent(c, NotificationSeverity.SUCCESS, "Commission available",
+                    "You have KES " + c.getAmount().toPlainString() + " available from an attributed sale.", "AVAILABLE", "/agent/finance");
             if (!wallet.existsByCommissionIdAndEntryType(c.getId(), AgentWalletEntryType.COMMISSION_AVAILABLE)) {
                 AgentWalletEntry e = new AgentWalletEntry(); e.setAgent(agent); e.setCommission(c);
                 e.setEntryType(AgentWalletEntryType.COMMISSION_AVAILABLE); e.setAmount(c.getAmount()); e.setCurrency(c.getCurrency());
@@ -65,6 +73,8 @@ public class AgentCommissionService {
                 e.setEntryType(AgentWalletEntryType.COMMISSION_REVERSAL); e.setAmount(c.getAmount().negate()); e.setCurrency(c.getCurrency());
                 e.setReference("REVERSAL-" + c.getId()); e.setNote(reason); e.setOccurredAt(Instant.now()); wallet.save(e);
                 c.setStatus(AgentCommissionStatus.REVERSED); c.setReversedAt(Instant.now()); addEvent(c, "COMMISSION_REVERSED", reason);
+                notifyAgent(c, NotificationSeverity.WARNING, "Commission reversed", "A commission was reversed following an order adjustment.", "REVERSED", "/agent/finance");
+                riskDetection.commissionReversed(c);
             } else {
                 c.setStatus(AgentCommissionStatus.CANCELLED); c.setCancelledAt(Instant.now()); addEvent(c, "COMMISSION_CANCELLED", reason);
             }
@@ -96,10 +106,19 @@ public class AgentCommissionService {
             c.setStatus(AgentCommissionStatus.REVERSED);
             c.setReversedAt(Instant.now());
             addEvent(c, "COMMISSION_REVERSED_FOR_REFUND", reason);
+            notifyAgent(c, NotificationSeverity.WARNING, "Commission reversed", "Commission for order " + c.getMarketplaceOrder().getOrderNumber() + " was reversed after a refund.", "REVERSED", "/agent/finance");
+            riskDetection.commissionReversed(c);
         });
     }
 
     private void addEvent(AgentCommission c, String type, String note) {
         AgentCommissionEvent e = new AgentCommissionEvent(); e.setCommission(c); e.setEventType(type); e.setNote(note); e.setOccurredAt(Instant.now()); events.save(e);
+    }
+
+    private void notifyAgent(AgentCommission commission, NotificationSeverity severity, String title,
+                             String message, String state, String actionUrl) {
+        notifications.notifyUser(commission.getAgent().getUser().getId(), NotificationType.COMMISSION, severity,
+                title, message, "AGENT_COMMISSION", commission.getId().toString(), actionUrl, null,
+                "commission:" + commission.getId() + ":" + state + ":agent");
     }
 }

@@ -5,4 +5,5 @@ public interface ShipmentRepository extends JpaRepository<Shipment,Long>{
  Optional<Shipment> findBySellerOrderId(Long sellerOrderId);
  List<Shipment> findBySellerOrderOrderIdOrderByIdAsc(Long orderId);
  List<Shipment> findAllByOrderByCreatedAtDesc();
+ long countBySellerOrderSellerIdAndStatus(Long sellerId, ShipmentStatus status);
 }

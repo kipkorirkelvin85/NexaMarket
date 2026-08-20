@@ -1,4 +1,4 @@
-import { Banknote, BookmarkCheck, LayoutDashboard, PackageSearch, UsersRound } from "lucide-react";
+import { Banknote, BookmarkCheck, ChartNoAxesCombined, LayoutDashboard, PackageSearch, UsersRound } from "lucide-react";
 
 export const agentNav = [
   { label: "Overview", href: "/agent/dashboard", icon: LayoutDashboard },
@@ -6,4 +6,5 @@ export const agentNav = [
   { label: "My promotions", href: "/agent/promotions", icon: BookmarkCheck },
   { label: "Referrals", href: "#referrals", icon: UsersRound },
   { label: "Earnings", href: "/agent/finance", icon: Banknote },
+  { label: "Performance", href: "/agent/performance", icon: ChartNoAxesCombined },
 ];

@@ -16,4 +16,5 @@ public interface PaymentAttemptRepository extends JpaRepository<PaymentAttempt, 
             Instant initiatedAt
     );
     long countByPaymentId(Long paymentId);
+    long countByPaymentBuyerIdAndStatusAndInitiatedAtAfter(Long buyerId, PaymentAttemptStatus status, Instant after);
 }

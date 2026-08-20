@@ -9,4 +9,5 @@ public interface RefundRequestRepository extends JpaRepository<RefundRequest, Lo
     List<RefundRequest> findAllByOrderByCreatedAtDesc();
     List<RefundRequest> findByOrderIdAndStatusOrderByCreatedAtAsc(Long orderId, RefundRequestStatus status);
     boolean existsByOrderIdAndStatusIn(Long orderId, Collection<RefundRequestStatus> statuses);
+    long countByBuyerId(Long buyerId);
 }

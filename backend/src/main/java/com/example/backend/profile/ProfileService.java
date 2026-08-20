@@ -16,6 +16,9 @@ import com.example.backend.profile.seller.SellerProfile;
 import com.example.backend.profile.seller.SellerProfileRepository;
 import com.example.backend.user.User;
 import com.example.backend.user.UserRepository;
+import com.example.backend.notification.NotificationService;
+import com.example.backend.notification.NotificationSeverity;
+import com.example.backend.notification.NotificationType;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,17 +38,20 @@ public class ProfileService {
     private final BuyerProfileRepository buyerProfileRepository;
     private final SellerProfileRepository sellerProfileRepository;
     private final AgentProfileRepository agentProfileRepository;
+    private final NotificationService notificationService;
 
     public ProfileService(
             UserRepository userRepository,
             BuyerProfileRepository buyerProfileRepository,
             SellerProfileRepository sellerProfileRepository,
-            AgentProfileRepository agentProfileRepository
+            AgentProfileRepository agentProfileRepository,
+            NotificationService notificationService
     ) {
         this.userRepository = userRepository;
         this.buyerProfileRepository = buyerProfileRepository;
         this.sellerProfileRepository = sellerProfileRepository;
         this.agentProfileRepository = agentProfileRepository;
+        this.notificationService = notificationService;
     }
 
     public BuyerProfileResponse onboardBuyer(Jwt jwt, BuyerOnboardingRequest request) {
@@ -89,7 +95,12 @@ public class ProfileService {
         applySeller(profile, request);
         profile.setVerificationStatus(VerificationStatus.PENDING);
         profile.setStatus(ProfileStatus.ACTIVE);
-        return toSellerResponse(sellerProfileRepository.saveAndFlush(profile));
+        SellerProfile saved = sellerProfileRepository.saveAndFlush(profile);
+        notificationService.notifyActiveAdmins(NotificationType.ACCOUNT, NotificationSeverity.WARNING,
+                "Seller verification pending", saved.getBusinessName() + " submitted a seller profile for verification.",
+                "SELLER_PROFILE", saved.getId().toString(), "/admin/sellers", null,
+                "seller-verification-pending:" + saved.getId());
+        return toSellerResponse(saved);
     }
 
     @Transactional(readOnly = true)
@@ -122,7 +133,12 @@ public class ProfileService {
         profile.setCity(request.city().trim());
         profile.setVerificationStatus(VerificationStatus.PENDING);
         profile.setStatus(ProfileStatus.ACTIVE);
-        return toAgentResponse(agentProfileRepository.saveAndFlush(profile));
+        AgentProfile saved = agentProfileRepository.saveAndFlush(profile);
+        notificationService.notifyActiveAdmins(NotificationType.ACCOUNT, NotificationSeverity.WARNING,
+                "Agent verification pending", saved.getDisplayName() + " submitted an agent profile for verification.",
+                "AGENT_PROFILE", saved.getId().toString(), "/admin/agents", null,
+                "agent-verification-pending:" + saved.getId());
+        return toAgentResponse(saved);
     }
 
     @Transactional(readOnly = true)

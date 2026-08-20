@@ -178,6 +178,7 @@ public class CartService {
                 cartItem.getQuantity(),
                 inventoryItem.availableQuantity(),
                 product.getStatus() == ProductStatus.ACTIVE && variant.isActive() && inventoryItem.availableQuantity() >= cartItem.getQuantity(),
+                product.getStatus() != ProductStatus.ACTIVE ? "This product is no longer available on NexaMarket." : !variant.isActive() ? "This product option is no longer available." : inventoryItem.availableQuantity() < cartItem.getQuantity() ? "Stock changed. Reduce this quantity before checkout." : null,
                 unitPrice,
                 lineSubtotal,
                 product.getFulfillmentType()

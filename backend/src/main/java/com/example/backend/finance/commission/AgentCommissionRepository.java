@@ -10,4 +10,5 @@ public interface AgentCommissionRepository extends JpaRepository<AgentCommission
     List<AgentCommission> findByAgentIdOrderByCreatedAtDesc(Long agentId);
     List<AgentCommission> findByAgentIdAndStatusOrderByAvailableAtAscIdAsc(Long agentId, AgentCommissionStatus status);
     List<AgentCommission> findAllByOrderByCreatedAtDesc();
+    long countByAgentIdAndStatus(Long agentId, AgentCommissionStatus status);
 }

@@ -7,4 +7,5 @@ public interface SellerSettlementRepository extends JpaRepository<SellerSettleme
     List<SellerSettlement> findBySellerIdOrderByCreatedAtDesc(Long sellerId);
     List<SellerSettlement> findAllByOrderByCreatedAtDesc();
     boolean existsBySellerOrderIdAndStatusIn(Long sellerOrderId, List<SellerSettlementStatus> statuses);
+    long countBySellerIdAndStatus(Long sellerId, SellerSettlementStatus status);
 }

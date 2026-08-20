@@ -1,0 +1,3 @@
+package com.example.backend.trustsafety;
+import org.springframework.data.jpa.repository.JpaRepository; import java.time.Instant; import java.util.*;
+public interface RiskCaseRepository extends JpaRepository<RiskCase,Long>{ Optional<RiskCase> findFirstBySubjectUserIdAndPrimaryDomainAndStatusInAndCreatedAtAfterOrderByUpdatedAtDesc(Long userId,RiskDomain domain,List<RiskCaseStatus> statuses,Instant after); List<RiskCase> findTop500ByOrderByCreatedAtDesc(); long countByStatusIn(List<RiskCaseStatus> statuses); long countByStatusInAndSeverityIn(List<RiskCaseStatus> statuses,List<RiskSeverity> severities); long countByPrimaryDomainInAndCreatedAtAfter(List<RiskDomain> domains,Instant after); List<RiskCase> findByCreatedAtAfterOrderByCreatedAtAsc(Instant after); }

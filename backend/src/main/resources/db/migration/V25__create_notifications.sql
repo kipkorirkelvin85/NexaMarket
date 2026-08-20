@@ -1,0 +1,23 @@
+CREATE TABLE notifications (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    user_id BIGINT NOT NULL,
+    type VARCHAR(30) NOT NULL,
+    title VARCHAR(160) NOT NULL,
+    message VARCHAR(1000) NOT NULL,
+    severity VARCHAR(20) NOT NULL,
+    entity_type VARCHAR(60) NULL,
+    entity_id VARCHAR(100) NULL,
+    action_url VARCHAR(500) NULL,
+    metadata TEXT NULL,
+    deduplication_key VARCHAR(255) NULL,
+    read_at TIMESTAMP(6) NULL,
+    created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (id),
+    CONSTRAINT fk_notifications_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT uk_notifications_deduplication UNIQUE (deduplication_key),
+    CONSTRAINT chk_notifications_type CHECK (type IN ('ORDER','PAYMENT','SHIPMENT','REFUND','SETTLEMENT','COMMISSION','PAYOUT','INQUIRY','ACCOUNT','SYSTEM')),
+    CONSTRAINT chk_notifications_severity CHECK (severity IN ('INFO','SUCCESS','WARNING','ERROR')),
+    INDEX idx_notifications_created_at (created_at),
+    INDEX idx_notifications_user_read (user_id, read_at),
+    INDEX idx_notifications_user_created (user_id, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

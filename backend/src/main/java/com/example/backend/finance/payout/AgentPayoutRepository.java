@@ -7,4 +7,5 @@ public interface AgentPayoutRepository extends JpaRepository<AgentPayout, Long> 
     List<AgentPayout> findByAgentIdOrderByCreatedAtDesc(Long agentId);
     List<AgentPayout> findByStatusOrderByRequestedAtAsc(AgentPayoutStatus status);
     List<AgentPayout> findAllByOrderByCreatedAtDesc();
+    long countByAgentIdAndStatus(Long agentId, AgentPayoutStatus status);
 }

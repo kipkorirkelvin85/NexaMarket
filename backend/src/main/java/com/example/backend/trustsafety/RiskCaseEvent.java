@@ -1,0 +1,4 @@
+package com.example.backend.trustsafety;
+import com.example.backend.user.User; import jakarta.persistence.*; import lombok.*; import java.time.Instant;
+@Entity @Table(name="risk_case_events") @Getter @Setter @NoArgsConstructor
+public class RiskCaseEvent { @Id @GeneratedValue(strategy=GenerationType.IDENTITY) private Long id; @ManyToOne(fetch=FetchType.LAZY,optional=false) @JoinColumn(name="risk_case_id") private RiskCase riskCase; @Column(name="event_type",nullable=false,length=60) private String eventType; @ManyToOne(fetch=FetchType.LAZY) @JoinColumn(name="actor_user_id") private User actor; @Column(columnDefinition="TEXT") private String note; @Enumerated(EnumType.STRING) @Column(name="old_status",length=30) private RiskCaseStatus oldStatus; @Enumerated(EnumType.STRING) @Column(name="new_status",length=30) private RiskCaseStatus newStatus; @Column(name="created_at",insertable=false,updatable=false) private Instant createdAt; }

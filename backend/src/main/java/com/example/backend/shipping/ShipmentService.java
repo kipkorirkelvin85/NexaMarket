@@ -8,6 +8,10 @@ import com.example.backend.profile.VerificationStatus;
 import com.example.backend.profile.seller.*;
 import com.example.backend.shipping.dto.*;
 import com.example.backend.user.*;
+import com.example.backend.notification.NotificationService;
+import com.example.backend.notification.NotificationSeverity;
+import com.example.backend.notification.NotificationType;
+import com.example.backend.trustsafety.RiskDetectionService;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,6 +31,8 @@ public class ShipmentService {
     private final UserRepository users;
     private final SellerProfileRepository sellers;
     private final FinancialEngineService financialEngineService;
+    private final NotificationService notificationService;
+    private final RiskDetectionService riskDetectionService;
 
     public ShipmentService(
             ShipmentRepository shipments,
@@ -35,7 +41,9 @@ public class ShipmentService {
             MarketplaceOrderRepository orders,
             UserRepository users,
             SellerProfileRepository sellers,
-            FinancialEngineService financialEngineService
+            FinancialEngineService financialEngineService,
+            NotificationService notificationService,
+            RiskDetectionService riskDetectionService
     ) {
         this.shipments = shipments;
         this.events = events;
@@ -44,6 +52,8 @@ public class ShipmentService {
         this.users = users;
         this.sellers = sellers;
         this.financialEngineService = financialEngineService;
+        this.notificationService = notificationService;
+        this.riskDetectionService = riskDetectionService;
     }
 
     @Transactional
@@ -124,6 +134,7 @@ public class ShipmentService {
         );
 
         syncSellerOrderStatus(shipment);
+        notifyShipmentTransition(shipment, ShipmentStatus.READY_FOR_PICKUP);
 
         return response(shipment);
     }
@@ -166,6 +177,8 @@ public class ShipmentService {
                     shipment.getSellerOrder().getId()
             );
         }
+
+        notifyShipmentTransition(shipment, target);
 
         return response(shipment);
     }
@@ -402,6 +415,47 @@ public class ShipmentService {
             case PENDING -> {
             }
         }
+    }
+
+    private void notifyShipmentTransition(Shipment shipment, ShipmentStatus status) {
+        SellerOrder sellerOrder = shipment.getSellerOrder();
+        MarketplaceOrder order = sellerOrder.getOrder();
+        NotificationSeverity severity = switch (status) {
+            case DELIVERED -> NotificationSeverity.SUCCESS;
+            case FAILED_DELIVERY, RETURNED, CANCELLED -> NotificationSeverity.ERROR;
+            case READY_FOR_PICKUP -> NotificationSeverity.WARNING;
+            default -> NotificationSeverity.INFO;
+        };
+        String title = switch (status) {
+            case READY_FOR_PICKUP -> "Order ready for pickup";
+            case PICKED_UP -> "Shipment picked up";
+            case IN_TRANSIT -> "Shipment in transit";
+            case OUT_FOR_DELIVERY -> "Out for delivery";
+            case DELIVERED -> "Order delivered";
+            case FAILED_DELIVERY -> "Delivery attempt failed";
+            case RETURNED -> "Shipment returned";
+            case CANCELLED -> "Shipment cancelled";
+            default -> "Shipment updated";
+        };
+        String readableStatus = status.name().toLowerCase().replace('_', ' ');
+        notificationService.notifyUser(order.getBuyer().getId(), NotificationType.SHIPMENT, severity, title,
+                "Shipment for order " + order.getOrderNumber() + " is " + readableStatus + ".",
+                "SHIPMENT", shipment.getId().toString(), "/buyer/orders/" + order.getId(), null,
+                "shipment:" + shipment.getId() + ":" + status + ":buyer");
+
+        if (status != ShipmentStatus.READY_FOR_PICKUP) {
+            notificationService.notifyUser(sellerOrder.getSeller().getUser().getId(), NotificationType.SHIPMENT, severity, title,
+                    "Shipment for order " + order.getOrderNumber() + " is " + readableStatus + ".",
+                    "SHIPMENT", shipment.getId().toString(), "/seller/orders/" + sellerOrder.getId(), null,
+                    "shipment:" + shipment.getId() + ":" + status + ":seller");
+        }
+        if (status == ShipmentStatus.FAILED_DELIVERY) {
+            notificationService.notifyActiveAdmins(NotificationType.SHIPMENT, NotificationSeverity.ERROR,
+                    "Delivery exception", "Delivery failed for order " + order.getOrderNumber() + ".",
+                    "SHIPMENT", shipment.getId().toString(), "/admin/shipping", null,
+                    "shipment:" + shipment.getId() + ":FAILED_DELIVERY");
+        }
+        if (status == ShipmentStatus.FAILED_DELIVERY || status == ShipmentStatus.RETURNED) riskDetectionService.shipmentException(shipment);
     }
 
     private void addEvent(

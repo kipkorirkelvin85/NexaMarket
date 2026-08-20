@@ -8,6 +8,7 @@ import { RouteGuard } from "@/components/auth/route-guard";
 import { useAuth } from "@/components/auth/auth-provider";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { sellerNav } from "@/components/seller/seller-nav";
+import { ReportSafetyDialog } from "@/components/safety/report-safety-dialog";
 import { formatKes } from "@/lib/catalog";
 import {
   collectionStatusLabel,
@@ -59,7 +60,7 @@ export default function SellerOrderDetailPage(){
   }
 
   return <RouteGuard roles={["SELLER"]}><DashboardShell title="Order detail" subtitle="Your fulfilment and earnings view of this NexaMarket order." nav={sellerNav}>
-    <Link href="/seller/orders" className="text-sm font-bold text-primary hover:underline">← Back to orders</Link>
+    <div className="flex justify-between gap-3"><Link href="/seller/orders" className="text-sm font-bold text-primary hover:underline">← Back to orders</Link>{order&&<ReportSafetyDialog entityType="SELLER_ORDER" entityId={order.id} subjectKind="BUYER" related={{relatedOrderId:order.orderId,relatedSellerOrderId:order.id}} label="Report buyer"/>}</div>
     {error&&<div className="mt-5 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-bold text-red-700">{error}</div>}
     {loading?<div className="mt-6 flex items-center gap-2 rounded-3xl border bg-white p-6 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin"/>Loading order...</div>:order&&<div className="mt-6 grid gap-6 lg:grid-cols-[1fr_360px]">
       <div className="space-y-6">
