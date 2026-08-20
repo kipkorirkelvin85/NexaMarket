@@ -1,60 +1,82 @@
 "use client";
 
 import Link from "next/link";
-import { CircleUserRound, LayoutDashboard, Mail, MapPin, ShieldCheck, Store, UsersRound } from "lucide-react";
-import { RouteGuard } from "@/components/auth/route-guard";
+import { FormEvent, useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
-import { Navbar } from "@/components/marketplace/navbar";
-import { Footer } from "@/components/marketplace/footer";
+import type { UserResponse } from "@/lib/api";
 
 export default function AccountPage() {
-  const { user } = useAuth();
+  const { user, loading, authFetch, refreshSession } = useAuth();
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [phoneNumber, setPhoneNumber] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  return (
-    <RouteGuard roles={["BUYER", "SELLER", "AGENT", "ADMIN"]}>
-      <div className="min-h-screen bg-surface-soft">
-        <Navbar />
-        <main className="page-shell py-10 sm:py-14">
-          <div className="mx-auto max-w-4xl">
-            <p className="eyebrow">My NexaMarket</p>
-            <h1 className="mt-2 text-4xl font-black tracking-tight text-navy">Account</h1>
-            <p className="mt-3 text-muted-foreground">Your identity and shortcuts to the NexaMarket workspaces available to your account.</p>
+  useEffect(() => {
+    if (!user) return;
+    setFirstName(user.firstName);
+    setLastName(user.lastName);
+    setPhoneNumber(user.phoneNumber ?? "");
+  }, [user]);
 
-            <section className="mt-8 rounded-[2rem] border border-border bg-white p-6 sm:p-8">
-              <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-                <div className="grid size-16 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary">
-                  <CircleUserRound className="size-8" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <h2 className="text-2xl font-black text-navy">{user?.firstName} {user?.lastName}</h2>
-                  <div className="mt-2 flex items-center gap-2 text-sm text-muted-foreground"><Mail className="size-4" />{user?.email}</div>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {user?.roles.map((role) => <span key={role} className="rounded-full bg-primary/10 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-primary">{role}</span>)}
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700"><ShieldCheck className="size-4" />Active account</div>
-              </div>
-            </section>
+  async function saveProfile(event: FormEvent) {
+    event.preventDefault(); setSaving(true); setError(null); setMessage(null);
+    try {
+      await authFetch<UserResponse>("/account", { method: "PATCH", body: JSON.stringify({ firstName, lastName, phoneNumber: phoneNumber || null }) });
+      await refreshSession();
+      setMessage("Account information updated.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not update account."); }
+    finally { setSaving(false); }
+  }
 
-            <section className="mt-6 grid gap-4 sm:grid-cols-2">
-              {user?.roles.includes("ADMIN") && <Workspace href="/admin/dashboard" icon={LayoutDashboard} title="Admin dashboard" description="Manage marketplace verification and platform operations." />}
-              {user?.roles.includes("SELLER") && <Workspace href="/seller/dashboard" icon={Store} title="Seller workspace" description="Manage products, inventory and seller operations." />}
-              {user?.roles.includes("AGENT") && <Workspace href="/agent/dashboard" icon={UsersRound} title="Agent workspace" description="Access your agent dashboard. Promotion tools come in the next roadmap phase." />}
-              {user?.roles.includes("BUYER") && <><Workspace href="/marketplace" icon={CircleUserRound} title="Buyer marketplace" description="Continue browsing products from verified NexaMarket sellers." /><Workspace href="/buyer/addresses" icon={MapPin} title="Delivery addresses" description="Manage addresses used during checkout." /></>}
-            </section>
+  async function changePassword(event: FormEvent) {
+    event.preventDefault(); setError(null); setMessage(null);
+    if (newPassword !== confirmPassword) { setError("New passwords do not match."); return; }
+    setSaving(true);
+    try {
+      await authFetch("/account/password", { method: "POST", body: JSON.stringify({ currentPassword, newPassword }) });
+      setCurrentPassword(""); setNewPassword(""); setConfirmPassword("");
+      setMessage("Password changed successfully.");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not change password."); }
+    finally { setSaving(false); }
+  }
 
-            <section className="mt-6 rounded-3xl border border-dashed bg-white p-6">
-              <h2 className="font-black text-navy">Coming in later roadmap phases</h2>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">Buyer orders, Agent earnings, Seller orders and earnings, and full account-profile editing will be activated as their corresponding backend modules are implemented.</p>
-            </section>
-          </div>
-        </main>
-        <Footer />
-      </div>
-    </RouteGuard>
-  );
-}
+  if (loading) return <main className="mx-auto max-w-4xl p-6">Loading account…</main>;
+  if (!user) return <main className="mx-auto max-w-4xl p-6">Please sign in to manage your account.</main>;
 
-function Workspace({ href, icon: Icon, title, description }: { href: string; icon: React.ComponentType<{ className?: string }>; title: string; description: string }) {
-  return <Link href={href} className="group rounded-3xl border border-border bg-white p-5 transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md"><Icon className="size-6 text-primary"/><h2 className="mt-4 font-black text-navy group-hover:text-primary">{title}</h2><p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p></Link>;
+  const buyer = user.roles.includes("BUYER");
+  return <main className="mx-auto max-w-4xl space-y-8 p-6">
+    <div><h1 className="text-3xl font-semibold">Account Settings</h1><p className="mt-2 text-sm text-gray-600">Manage your personal information and account security.</p></div>
+    {message && <div className="rounded-lg border p-3 text-sm">{message}</div>}
+    {error && <div className="rounded-lg border p-3 text-sm text-red-700">{error}</div>}
+
+    <section className="rounded-xl border p-5">
+      <h2 className="text-xl font-semibold">Personal information</h2>
+      <form onSubmit={saveProfile} className="mt-4 grid gap-4 sm:grid-cols-2">
+        <label className="text-sm">First name<input className="mt-1 w-full rounded-lg border p-2" value={firstName} onChange={e=>setFirstName(e.target.value)} required /></label>
+        <label className="text-sm">Last name<input className="mt-1 w-full rounded-lg border p-2" value={lastName} onChange={e=>setLastName(e.target.value)} required /></label>
+        <label className="text-sm sm:col-span-2">Phone number<input className="mt-1 w-full rounded-lg border p-2" value={phoneNumber} onChange={e=>setPhoneNumber(e.target.value)} placeholder="+254…" /></label>
+        <label className="text-sm sm:col-span-2">Email<input className="mt-1 w-full rounded-lg border bg-gray-50 p-2" value={user.email} readOnly /></label>
+        <div className="sm:col-span-2 text-xs text-gray-600">Email: {user.emailVerified ? "verified" : "not verified"} · Phone: {user.phoneVerified ? "verified" : "not verified"}</div>
+        <button disabled={saving} className="w-fit rounded-lg border px-4 py-2 text-sm font-medium">Save changes</button>
+      </form>
+    </section>
+
+    <section className="rounded-xl border p-5">
+      <h2 className="text-xl font-semibold">Security</h2>
+      <form onSubmit={changePassword} className="mt-4 grid max-w-xl gap-4">
+        <label className="text-sm">Current password<input type="password" className="mt-1 w-full rounded-lg border p-2" value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)} required /></label>
+        <label className="text-sm">New password<input type="password" minLength={8} className="mt-1 w-full rounded-lg border p-2" value={newPassword} onChange={e=>setNewPassword(e.target.value)} required /></label>
+        <label className="text-sm">Confirm new password<input type="password" minLength={8} className="mt-1 w-full rounded-lg border p-2" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} required /></label>
+        <button disabled={saving} className="w-fit rounded-lg border px-4 py-2 text-sm font-medium">Change password</button>
+      </form>
+    </section>
+
+    {buyer && <section className="rounded-xl border p-5"><h2 className="text-xl font-semibold">Buyer settings</h2><div className="mt-4 flex flex-wrap gap-3"><Link className="rounded-lg border px-4 py-2 text-sm" href="/buyer/addresses">Delivery addresses</Link><Link className="rounded-lg border px-4 py-2 text-sm" href="/buyer/support">Help & Support</Link><Link className="rounded-lg border px-4 py-2 text-sm" href="/buyer/wishlist">Wishlist</Link></div></section>}
+  </main>;
 }

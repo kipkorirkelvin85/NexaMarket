@@ -1,301 +1,45 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { financeFetch, kes } from "@/lib/finance-api";
-import {
-  Empty,
-  ErrorBox,
-  Section,
-  Status,
-} from "@/components/finance/FinanceUI";
+import { Empty, ErrorBox, Metric, Section, Status } from "@/components/finance/FinanceUI";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { RouteGuard } from "@/components/auth/route-guard";
 import { adminNav } from "@/components/admin/admin-nav";
 
-type Settlement = {
-  id: number;
-  sellerOrderId: number;
-  sellerId: number;
-  amount: number;
-  status: string;
-  destinationType: string;
-  destinationReference: string;
-  provider?: string;
-  providerReference?: string;
-  failureMessage?: string;
-};
+type Overview={commissionPending:number;commissionAvailable:number;commissionPaid:number;commissionReversed:number;payoutRequested:number;payoutProcessing:number;payoutPaid:number;payoutFailed:number;settlementRequested:number;settlementProcessing:number;settlementPaid:number;settlementFailed:number;failedPayoutCount:number;failedSettlementCount:number;reversedCommissionCount:number;processingExceptionCount:number};
+type Settlement={id:number;sellerOrderId:number;sellerId:number;amount:number;status:string;destinationType:string;destinationReference:string;provider?:string;providerReference?:string;failureMessage?:string;requestedAt?:string;processingAt?:string};
+type Payout={id:number;amount:number;status:string;destinationType:string;destinationReference:string;provider?:string;providerReference?:string;failureMessage?:string;requestedAt?:string;processingAt?:string};
+type Commission={id:number;sellerOrderId:number;orderId:number;agentId:number;agentCode:string;referralCode?:string;amount:number;status:string;availableAt?:string;paidAt?:string;createdAt?:string};
+type Wallet={agentId:number;agentCode:string;displayName:string;availableBalance:number;pendingEarnings:number;lifetimeAvailable:number;paidOut:number;ledgerEntries:number;lastActivityAt?:string};
 
-type Payout = {
-  id: number;
-  amount: number;
-  status: string;
-  destinationType: string;
-  destinationReference: string;
-  provider?: string;
-  providerReference?: string;
-  failureMessage?: string;
-};
+const tabs=["exceptions","payouts","settlements","commissions","wallets"] as const;
+type Tab=typeof tabs[number];
 
-type Commission = {
-  id: number;
-  sellerOrderId: number;
-  orderId: number;
-  agentId: number;
-  agentCodeSnapshot: string;
-  referralCodeSnapshot?: string;
-  amount: number;
-  status: string;
-  availableAt?: string;
-  paidAt?: string;
-};
-
-export default function AdminFinancePage() {
-  const [settlements, setSettlements] = useState<Settlement[]>([]);
-  const [payouts, setPayouts] = useState<Payout[]>([]);
-  const [commissions, setCommissions] = useState<Commission[]>([]);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState("");
-
-  const load = useCallback(async () => {
-    try {
-      setError("");
-
-      const [s, p, c] = await Promise.all([
-        financeFetch<Settlement[]>("/admin/finance/settlements"),
-        financeFetch<Payout[]>("/admin/finance/payouts"),
-        financeFetch<Commission[]>("/admin/finance/commissions"),
-      ]);
-
-      setSettlements(s);
-      setPayouts(p);
-      setCommissions(c);
-    } catch (e: any) {
-      setError(e.message);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  async function act(path: string, body?: any) {
-    try {
-      setBusy(path);
-
-      await financeFetch(path, {
-        method: "POST",
-        body: body ? JSON.stringify(body) : undefined,
-      });
-
-      await load();
-    } catch (e: any) {
-      setError(e.message);
-    } finally {
-      setBusy("");
-    }
-  }
-
-  return (
-    <RouteGuard roles={["ADMIN"]}>
-      <DashboardShell
-        title="Finance operations"
-        subtitle="Process seller settlements, agent payouts, and review commission state."
-        nav={adminNav}
-      >
-        {error ? <ErrorBox message={error} /> : null}
-
-        <Section title="Seller settlements">
-          {settlements.length === 0 ? (
-            <Empty>No settlement records.</Empty>
-          ) : (
-            <div className="grid gap-3">
-              {settlements.map((s) => (
-                <article
-                  key={s.id}
-                  className="rounded-3xl border border-border bg-white p-5"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-4">
-                    <div>
-                      <p className="font-black text-navy">
-                        Seller order #{s.sellerOrderId} · {kes(s.amount)}
-                      </p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Seller #{s.sellerId} · {s.destinationType} ·{" "}
-                        {s.destinationReference}
-                      </p>
-                    </div>
-
-                    <Status value={s.status} />
-                  </div>
-
-                  <div className="mt-5 flex flex-wrap gap-2">
-                    {(s.status === "REQUESTED" ||
-                      s.status === "FAILED") && (
-                      <button
-                        disabled={!!busy}
-                        onClick={() =>
-                          act(`/admin/finance/settlements/${s.id}/process`)
-                        }
-                        className="btn btn-outline"
-                      >
-                        Process
-                      </button>
-                    )}
-
-                    {(s.status === "REQUESTED" ||
-                      s.status === "PROCESSING") && (
-                      <button
-                        disabled={!!busy}
-                        onClick={() =>
-                          act(`/admin/finance/settlements/${s.id}/paid`, {
-                            provider: "MANUAL",
-                            providerReference: `SET-${s.id}-${Date.now()}`,
-                          })
-                        }
-                        className="btn btn-primary"
-                      >
-                        Mark paid
-                      </button>
-                    )}
-
-                    {s.status !== "PAID" && (
-                      <button
-                        disabled={!!busy}
-                        onClick={() =>
-                          act(`/admin/finance/settlements/${s.id}/fail`, {
-                            failureCode: "MANUAL_FAILURE",
-                            failureMessage: "Marked failed by admin.",
-                          })
-                        }
-                        className="btn border border-red-200 bg-red-50 text-red-700 hover:bg-red-100"
-                      >
-                        Fail
-                      </button>
-                    )}
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
-        </Section>
-
-        <Section title="Agent payouts">
-          {payouts.length === 0 ? (
-            <Empty>No payout requests.</Empty>
-          ) : (
-            <div className="grid gap-3">
-              {payouts.map((p) => (
-                <article
-                  key={p.id}
-                  className="rounded-3xl border border-border bg-white p-5"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-4">
-                    <div>
-                      <p className="font-black text-navy">
-                        Payout #{p.id} · {kes(p.amount)}
-                      </p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {p.destinationType} · {p.destinationReference}
-                      </p>
-                    </div>
-
-                    <Status value={p.status} />
-                  </div>
-
-                  <div className="mt-5 flex flex-wrap gap-2">
-                    {(p.status === "REQUESTED" ||
-                      p.status === "FAILED") && (
-                      <button
-                        disabled={!!busy}
-                        onClick={() =>
-                          act(`/admin/finance/payouts/${p.id}/process`)
-                        }
-                        className="btn btn-outline"
-                      >
-                        Process
-                      </button>
-                    )}
-
-                    {(p.status === "REQUESTED" ||
-                      p.status === "PROCESSING") && (
-                      <button
-                        disabled={!!busy}
-                        onClick={() =>
-                          act(`/admin/finance/payouts/${p.id}/paid`, {
-                            provider: "MANUAL",
-                            providerReference: `PAY-${p.id}-${Date.now()}`,
-                          })
-                        }
-                        className="btn btn-primary"
-                      >
-                        Mark paid
-                      </button>
-                    )}
-
-                    {p.status !== "PAID" && (
-                      <button
-                        disabled={!!busy}
-                        onClick={() =>
-                          act(`/admin/finance/payouts/${p.id}/fail`, {
-                            failureCode: "MANUAL_FAILURE",
-                            failureMessage: "Marked failed by admin.",
-                          })
-                        }
-                        className="btn border border-red-200 bg-red-50 text-red-700 hover:bg-red-100"
-                      >
-                        Fail
-                      </button>
-                    )}
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
-        </Section>
-
-        <Section title="Agent commissions">
-          {commissions.length === 0 ? (
-            <Empty>No commission records.</Empty>
-          ) : (
-            <div className="data-table-shell">
-              <table className="data-table">
-                <thead className="data-table-head">
-                  <tr className="data-table-head-row">
-                    <th className="data-table-th">Agent</th>
-                    <th className="data-table-th">Order</th>
-                    <th className="data-table-th">Referral</th>
-                    <th className="data-table-th">Amount</th>
-                    <th className="data-table-th">Status</th>
-                  </tr>
-                </thead>
-
-                <tbody>
-                  {commissions.map((c) => (
-                    <tr
-                      key={c.id}
-                      className="data-table-row"
-                    >
-                      <td className="data-table-cell data-table-key">
-                        {c.agentCodeSnapshot}
-                      </td>
-                      <td className="p-4 text-navy">#{c.orderId}</td>
-                      <td className="data-table-cell data-table-muted">
-                        {c.referralCodeSnapshot || "—"}
-                      </td>
-                      <td className="data-table-cell data-table-value">
-                        {kes(c.amount)}
-                      </td>
-                      <td className="data-table-cell">
-                        <Status value={c.status} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Section>
-      </DashboardShell>
-    </RouteGuard>
-  );
+export default function AdminFinancePage(){
+ const [overview,setOverview]=useState<Overview|null>(null); const [settlements,setSettlements]=useState<Settlement[]>([]); const [payouts,setPayouts]=useState<Payout[]>([]); const [commissions,setCommissions]=useState<Commission[]>([]); const [wallets,setWallets]=useState<Wallet[]>([]); const [error,setError]=useState(""); const [loading,setLoading]=useState(true); const [tab,setTab]=useState<Tab>("exceptions"); const [query,setQuery]=useState(""); const [status,setStatus]=useState("ALL");
+ const load=useCallback(async()=>{try{setLoading(true);setError("");const [o,s,p,c,w]=await Promise.all([financeFetch<Overview>("/admin/finance/overview"),financeFetch<Settlement[]>("/admin/finance/settlements"),financeFetch<Payout[]>("/admin/finance/payouts"),financeFetch<Commission[]>("/admin/finance/commissions"),financeFetch<Wallet[]>("/admin/finance/wallets")]);setOverview(o);setSettlements(s);setPayouts(p);setCommissions(c);setWallets(w)}catch(e:any){setError(e.message||"Failed to load finance oversight.")}finally{setLoading(false)}},[]);
+ useEffect(()=>{load()},[load]);
+ const match=(...v:(string|number|undefined)[])=>!query||v.some(x=>String(x??"").toLowerCase().includes(query.toLowerCase()));
+ const fp=useMemo(()=>payouts.filter(x=>(status==="ALL"||x.status===status)&&match(x.id,x.status,x.destinationReference,x.providerReference)),[payouts,status,query]);
+ const fs=useMemo(()=>settlements.filter(x=>(status==="ALL"||x.status===status)&&match(x.id,x.sellerOrderId,x.sellerId,x.status,x.destinationReference,x.providerReference)),[settlements,status,query]);
+ const fc=useMemo(()=>commissions.filter(x=>(status==="ALL"||x.status===status)&&match(x.id,x.orderId,x.sellerOrderId,x.agentId,x.agentCode,x.referralCode,x.status)),[commissions,status,query]);
+ const fw=useMemo(()=>wallets.filter(x=>match(x.agentId,x.agentCode,x.displayName)),[wallets,query]);
+ const exceptionPayouts=payouts.filter(x=>x.status==="FAILED"||(x.status==="PROCESSING"&&x.processingAt&&Date.now()-new Date(x.processingAt).getTime()>86400000));
+ const exceptionSettlements=settlements.filter(x=>x.status==="FAILED"||(x.status==="PROCESSING"&&x.processingAt&&Date.now()-new Date(x.processingAt).getTime()>86400000));
+ const exceptionCommissions=commissions.filter(x=>x.status==="REVERSED");
+ return <RouteGuard roles={["ADMIN"]}><DashboardShell title="Finance oversight" subtitle="Reconcile commissions, agent wallets, payouts and seller settlements without bypassing provider workflows." nav={adminNav}>
+  {error?<ErrorBox message={error}/>:null}
+  <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><Metric label="Available commissions" value={overview?.commissionAvailable||0} note={`Pending ${kes(overview?.commissionPending||0)}`}/><Metric label="Paid agent payouts" value={overview?.payoutPaid||0} note={`In progress ${kes((overview?.payoutRequested||0)+(overview?.payoutProcessing||0))}`}/><Metric label="Paid seller settlements" value={overview?.settlementPaid||0} note={`In progress ${kes((overview?.settlementRequested||0)+(overview?.settlementProcessing||0))}`}/><Metric label="Finance exceptions" value={(overview?.failedPayoutCount||0)+(overview?.failedSettlementCount||0)+(overview?.reversedCommissionCount||0)+(overview?.processingExceptionCount||0)} note="Failures, reversals and processing >24h"/></div>
+  <div className="rounded-3xl border border-border bg-white p-4"><div className="flex flex-wrap gap-2">{tabs.map(t=><button key={t} onClick={()=>{setTab(t);setStatus("ALL")}} className={tab===t?"btn btn-primary":"btn btn-outline"}>{t.replaceAll("_"," ")}</button>)}</div><div className="mt-4 grid gap-3 sm:grid-cols-[1fr_220px]"><input className="field-input" placeholder="Search IDs, agent code, destination or reference" value={query} onChange={e=>setQuery(e.target.value)}/>{tab!=="wallets"&&tab!=="exceptions"?<select className="field-input" value={status} onChange={e=>setStatus(e.target.value)}><option>ALL</option><option>REQUESTED</option><option>PROCESSING</option><option>PAID</option><option>FAILED</option><option>PENDING</option><option>AVAILABLE</option><option>REVERSED</option></select>:<div/>}</div></div>
+  {loading?<div className="rounded-3xl border border-border bg-white p-8 text-sm text-muted-foreground">Loading finance oversight…</div>:null}
+  {!loading&&tab==="exceptions"?<Section title="Operational exceptions"><div className="grid gap-3">{exceptionPayouts.map(x=><Row key={`p${x.id}`} title={`Agent payout #${x.id}`} sub={`${kes(x.amount)} · ${x.failureMessage||x.status}`} status={x.status}/>) }{exceptionSettlements.map(x=><Row key={`s${x.id}`} title={`Seller settlement #${x.id}`} sub={`Seller order #${x.sellerOrderId} · ${kes(x.amount)} · ${x.failureMessage||x.status}`} status={x.status}/>) }{exceptionCommissions.map(x=><Row key={`c${x.id}`} title={`Reversed commission #${x.id}`} sub={`Order #${x.orderId} · Agent ${x.agentCode} · ${kes(x.amount)}`} status={x.status} href={`/admin/orders/${x.orderId}`}/>) }{exceptionPayouts.length+exceptionSettlements.length+exceptionCommissions.length===0?<Empty>No finance exceptions require attention.</Empty>:null}</div></Section>:null}
+  {!loading&&tab==="payouts"?<Section title="Agent payouts">{fp.length?<div className="grid gap-3">{fp.map(x=><Row key={x.id} title={`Payout #${x.id} · ${kes(x.amount)}`} sub={`${x.destinationType} · ${x.destinationReference}${x.providerReference?` · Ref ${x.providerReference}`:""}`} status={x.status}/>)}</div>:<Empty>No payouts match the current filters.</Empty>}</Section>:null}
+  {!loading&&tab==="settlements"?<Section title="Seller settlements">{fs.length?<div className="grid gap-3">{fs.map(x=><Row key={x.id} title={`Settlement #${x.id} · ${kes(x.amount)}`} sub={`Seller #${x.sellerId} · Seller order #${x.sellerOrderId} · ${x.destinationType} ${x.destinationReference}`} status={x.status}/>)}</div>:<Empty>No settlements match the current filters.</Empty>}</Section>:null}
+  {!loading&&tab==="commissions"?<Section title="Agent commissions">{fc.length?<div className="data-table-shell"><table className="data-table"><thead className="data-table-head"><tr className="data-table-head-row"><th className="data-table-th">Agent</th><th className="data-table-th">Order</th><th className="data-table-th">Referral</th><th className="data-table-th">Amount</th><th className="data-table-th">Status</th></tr></thead><tbody>{fc.map(c=><tr key={c.id} className="data-table-row"><td className="data-table-cell data-table-key">{c.agentCode}</td><td className="data-table-cell"><Link className="font-bold text-primary hover:underline" href={`/admin/orders/${c.orderId}`}>#{c.orderId}</Link></td><td className="data-table-cell data-table-muted">{c.referralCode||"—"}</td><td className="data-table-cell data-table-value">{kes(c.amount)}</td><td className="data-table-cell"><Status value={c.status}/></td></tr>)}</tbody></table></div>:<Empty>No commissions match the current filters.</Empty>}</Section>:null}
+  {!loading&&tab==="wallets"?<Section title="Agent wallet reconciliation">{fw.length?<div className="data-table-shell"><table className="data-table"><thead className="data-table-head"><tr className="data-table-head-row"><th className="data-table-th">Agent</th><th className="data-table-th">Available</th><th className="data-table-th">Pending</th><th className="data-table-th">Lifetime available</th><th className="data-table-th">Paid out</th><th className="data-table-th">Ledger</th></tr></thead><tbody>{fw.map(w=><tr key={w.agentId} className="data-table-row"><td className="data-table-cell data-table-key">{w.displayName}<div className="text-xs font-normal text-muted-foreground">{w.agentCode} · #{w.agentId}</div></td><td className="data-table-cell data-table-value">{kes(w.availableBalance)}</td><td className="data-table-cell">{kes(w.pendingEarnings)}</td><td className="data-table-cell">{kes(w.lifetimeAvailable)}</td><td className="data-table-cell">{kes(w.paidOut)}</td><td className="data-table-cell data-table-muted">{w.ledgerEntries} entries</td></tr>)}</tbody></table></div>:<Empty>No wallet activity yet.</Empty>}</Section>:null}
+  <div className="rounded-3xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-950"><strong>Financial control:</strong> this oversight screen is intentionally reconciliation-first. It does not invent provider confirmations, edit wallet balances, or bypass payout/settlement workflows.</div>
+ </DashboardShell></RouteGuard>
 }
+function Row({title,sub,status,href}:{title:string;sub:string;status:string;href?:string}){return <article className="rounded-3xl border border-border bg-white p-5"><div className="flex flex-wrap items-start justify-between gap-4"><div>{href?<Link href={href} className="font-black text-primary hover:underline">{title}</Link>:<p className="font-black text-navy">{title}</p>}<p className="mt-1 text-xs text-muted-foreground">{sub}</p></div><Status value={status}/></div></article>}

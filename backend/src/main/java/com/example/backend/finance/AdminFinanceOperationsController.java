@@ -21,18 +21,36 @@ public class AdminFinanceOperationsController {
     private final AgentPayoutService payouts;
     private final AgentCommissionRepository commissions;
     private final AdminAuditService audit;
+    private final AdminFinanceOversightService oversight;
 
     public AdminFinanceOperationsController(
             SellerSettlementService settlements,
             AgentPayoutService payouts,
             AgentCommissionRepository commissions,
-            AdminAuditService audit
+            AdminAuditService audit,
+            AdminFinanceOversightService oversight
     ) {
         this.settlements=settlements;
         this.payouts=payouts;
         this.commissions=commissions;
         this.audit=audit;
+        this.oversight=oversight;
     }
+
+    @GetMapping("/overview")
+    public com.example.backend.finance.dto.AdminFinanceOversightDtos.Overview overview(){ return oversight.overview(); }
+
+    @GetMapping("/wallets")
+    public List<com.example.backend.finance.dto.AdminFinanceOversightDtos.WalletRow> wallets(){ return oversight.wallets(); }
+
+    @GetMapping("/payouts/{id}")
+    public com.example.backend.finance.dto.AdminFinanceOversightDtos.PayoutDetail payoutDetail(@PathVariable Long id){ return oversight.payout(id); }
+
+    @GetMapping("/settlements/{id}")
+    public com.example.backend.finance.dto.AdminFinanceOversightDtos.SettlementDetail settlementDetail(@PathVariable Long id){ return oversight.settlement(id); }
+
+    @GetMapping("/commissions/{id}")
+    public com.example.backend.finance.dto.AdminFinanceOversightDtos.CommissionDetail commissionDetail(@PathVariable Long id){ return oversight.commission(id); }
 
     @GetMapping("/settlements")
     public List<SettlementResponse> settlements(){return settlements.adminAll().stream().map(this::settlement).toList();}

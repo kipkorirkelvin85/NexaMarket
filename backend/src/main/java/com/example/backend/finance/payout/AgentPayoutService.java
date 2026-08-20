@@ -8,7 +8,7 @@ import com.example.backend.profile.VerificationStatus;
 import com.example.backend.profile.agent.*;
 import com.example.backend.notification.*;
 import com.example.backend.trustsafety.RiskDetectionService;
-import org.springframework.beans.factory.annotation.Value;
+import com.example.backend.settings.MarketplaceSettingsService;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,20 +20,20 @@ import java.util.List;
 public class AgentPayoutService {
     private final AgentPayoutRepository payouts; private final AgentPayoutEventRepository events;
     private final AgentPayoutCommissionRepository allocations; private final AgentCommissionRepository commissions;
-    private final AgentWalletRepository wallet; private final AgentProfileRepository agents; private final BigDecimal minimumPayout;
+    private final AgentWalletRepository wallet; private final AgentProfileRepository agents; private final MarketplaceSettingsService marketplaceSettings;
     private final NotificationService notifications;
     private final RiskDetectionService riskDetection;
 
     public AgentPayoutService(AgentPayoutRepository payouts, AgentPayoutEventRepository events, AgentPayoutCommissionRepository allocations,
                               AgentCommissionRepository commissions, AgentWalletRepository wallet, AgentProfileRepository agents,
-                              @Value("${app.finance.minimum-agent-payout:100.00}") BigDecimal minimumPayout, NotificationService notifications, RiskDetectionService riskDetection) {
-        this.payouts=payouts;this.events=events;this.allocations=allocations;this.commissions=commissions;this.wallet=wallet;this.agents=agents;this.minimumPayout=minimumPayout;this.notifications=notifications;this.riskDetection=riskDetection;
+                              MarketplaceSettingsService marketplaceSettings, NotificationService notifications, RiskDetectionService riskDetection) {
+        this.payouts=payouts;this.events=events;this.allocations=allocations;this.commissions=commissions;this.wallet=wallet;this.agents=agents;this.marketplaceSettings=marketplaceSettings;this.notifications=notifications;this.riskDetection=riskDetection;
     }
 
     @Transactional
     public AgentPayout request(Jwt jwt, BigDecimal amount, String destinationType, String destinationReference) {
         AgentProfile agent=currentAgent(jwt);
-        if(amount==null||amount.compareTo(minimumPayout)<0) throw new IllegalArgumentException("Payout amount must be at least " + minimumPayout + " KES.");
+        BigDecimal minimumPayout=marketplaceSettings.minimumAgentPayout(); if(amount==null||amount.compareTo(minimumPayout)<0) throw new IllegalArgumentException("Payout amount must be at least " + minimumPayout + " KES.");
         if(destinationType==null||destinationType.isBlank()||destinationReference==null||destinationReference.isBlank()) throw new IllegalArgumentException("Payout destination is required.");
         BigDecimal spendable=availableBalance(agent.getId()).subtract(reservedBalance(agent.getId()));
         if(amount.compareTo(spendable)>0) throw new IllegalStateException("Requested payout exceeds available balance.");

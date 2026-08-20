@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, Suspense, useState } from "react";
+import { FormEvent, Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CircleDollarSign, ShoppingBag, Store } from "lucide-react";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { Field, FormError } from "@/components/auth/form-fields";
 import { useAuth } from "@/components/auth/auth-provider";
 import { Role } from "@/lib/api";
+import type { PublicMarketplaceSettings } from "@/lib/marketplace-settings";
 
 type PublicRole = Exclude<Role, "ADMIN">;
 
@@ -73,6 +74,14 @@ function RegisterForm() {
 
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [marketSettings, setMarketSettings] = useState<PublicMarketplaceSettings | null>(null);
+
+  useEffect(() => {
+    fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080/api/v1"}/marketplace/settings`)
+      .then(r => r.ok ? r.json() : null)
+      .then(v => setMarketSettings(v))
+      .catch(() => setMarketSettings(null));
+  }, []);
 
   function change(name: string, value: string) {
     setForm((current) => ({
@@ -83,6 +92,7 @@ function RegisterForm() {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (marketSettings?.maintenanceMode) { setError("NexaMarket is temporarily in maintenance mode. Registration is unavailable."); return; }
 
     setBusy(true);
     setError(null);
@@ -116,12 +126,15 @@ function RegisterForm() {
           const info = roleInfo[candidateRole];
           const Icon = info.icon;
 
+          const unavailable = marketSettings?.maintenanceMode || (candidateRole === "SELLER" && marketSettings?.sellerRegistrationEnabled === false) || (candidateRole === "AGENT" && marketSettings?.agentRegistrationEnabled === false);
+
           return (
             <button
               key={candidateRole}
               type="button"
-              onClick={() => setRole(candidateRole)}
-              className={`rounded-2xl border p-4 text-left ${
+              onClick={() => !unavailable && setRole(candidateRole)}
+              disabled={Boolean(unavailable)}
+              className={`rounded-2xl border p-4 text-left disabled:cursor-not-allowed disabled:opacity-50 ${
                 role === candidateRole
                   ? "border-primary bg-primary/6"
                   : "border-border hover:border-primary/30"
@@ -140,7 +153,7 @@ function RegisterForm() {
               </p>
 
               <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                {info.text}
+                {unavailable ? "Temporarily unavailable." : info.text}
               </p>
             </button>
           );

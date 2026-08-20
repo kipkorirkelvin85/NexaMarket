@@ -14,6 +14,7 @@ import com.example.backend.role.RoleRepository;
 import com.example.backend.user.User;
 import com.example.backend.user.UserRepository;
 import com.example.backend.user.UserStatus;
+import com.example.backend.settings.MarketplaceSettingsService;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -31,6 +32,7 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
+    private final MarketplaceSettingsService marketplaceSettings;
 
     public AuthService(
             UserRepository userRepository,
@@ -38,7 +40,8 @@ public class AuthService {
             PasswordEncoder passwordEncoder,
             AuthenticationManager authenticationManager,
             JwtService jwtService,
-            RefreshTokenService refreshTokenService
+            RefreshTokenService refreshTokenService,
+            MarketplaceSettingsService marketplaceSettings
     ) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
@@ -46,6 +49,7 @@ public class AuthService {
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
         this.refreshTokenService = refreshTokenService;
+        this.marketplaceSettings = marketplaceSettings;
     }
 
     @Transactional
@@ -64,6 +68,8 @@ public class AuthService {
         if (requestedRole == RoleName.ADMIN) {
             throw new RegistrationRoleNotAllowedException("ADMIN accounts cannot be created through public registration.");
         }
+
+        marketplaceSettings.requireRegistrationAllowed(requestedRole.name());
 
         Role role = roleRepository.findByName(requestedRole)
                 .orElseThrow(() -> new IllegalStateException("Required role is missing: " + requestedRole));

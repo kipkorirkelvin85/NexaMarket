@@ -56,6 +56,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/v1/health").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/marketplace/settings").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/catalog/categories", "/api/v1/catalog/categories/**", "/api/v1/catalog/products", "/api/v1/catalog/products/**", "/api/v1/media/product-images/*").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/referrals/*/click").permitAll()
                         .requestMatchers(

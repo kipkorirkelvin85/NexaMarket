@@ -13,6 +13,7 @@ import com.example.backend.profile.VerificationStatus;
 import com.example.backend.profile.seller.*;
 import com.example.backend.shipping.*;
 import com.example.backend.user.*;
+import com.example.backend.settings.MarketplaceSettingsService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -46,6 +47,7 @@ public class OrderService {
     private final FinancialEngineService financialEngineService;
 
     private final int paymentWindowMinutes;
+    private final MarketplaceSettingsService marketplaceSettings;
 
     public OrderService(
             MarketplaceOrderRepository orders,
@@ -62,7 +64,8 @@ public class OrderService {
             ShipmentService shipmentService,
             PlatformFeeService platformFeeService,
             FinancialEngineService financialEngineService,
-            @Value("${app.order.payment-window-minutes:30}") int paymentWindowMinutes
+            @Value("${app.order.payment-window-minutes:30}") int paymentWindowMinutes,
+            MarketplaceSettingsService marketplaceSettings
     ) {
         this.orders = orders;
         this.sellerOrders = sellerOrders;
@@ -83,11 +86,13 @@ public class OrderService {
         this.financialEngineService = financialEngineService;
 
         this.paymentWindowMinutes = paymentWindowMinutes;
+        this.marketplaceSettings = marketplaceSettings;
     }
 
     @Transactional
     public BuyerOrderResponse create(Jwt jwt, CreateOrderRequest request) {
 
+        marketplaceSettings.requireOrderingAllowed();
         User buyer = currentBuyer(jwt);
 
         CheckoutSession checkout =

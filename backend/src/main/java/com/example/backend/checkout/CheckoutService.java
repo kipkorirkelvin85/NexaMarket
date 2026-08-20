@@ -12,7 +12,7 @@ import com.example.backend.agent.promotion.AgentPromotionStatus;
 import com.example.backend.agent.referral.ReferralLinkStatus;
 import com.example.backend.profile.ProfileStatus;
 import com.example.backend.profile.VerificationStatus;
-import com.example.backend.user.*;
+import com.example.backend.user.*; import com.example.backend.settings.MarketplaceSettingsService;
 import com.example.backend.shipping.ShippingService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -32,18 +32,19 @@ public class CheckoutService {
     private final CartRepository carts; private final CartItemRepository cartItems; private final ProductVariantRepository variants;
     private final InventoryItemRepository inventory; private final InventoryService inventoryService; private final BuyerAddressRepository addresses;
     private final ReferralClickRepository referralClicks; private final PublicReferralService publicReferralService; private final UserRepository users; private final ShippingService shippingService;
-    private final int reservationMinutes;
+    private final int reservationMinutes; private final MarketplaceSettingsService marketplaceSettings;
 
     public CheckoutService(CheckoutSessionRepository sessions,CheckoutItemRepository checkoutItems,CartRepository carts,CartItemRepository cartItems,
                            ProductVariantRepository variants,InventoryItemRepository inventory,InventoryService inventoryService,BuyerAddressRepository addresses,
                            ReferralClickRepository referralClicks,PublicReferralService publicReferralService,UserRepository users,ShippingService shippingService,
-                           @Value("${app.checkout.reservation-minutes:15}") int reservationMinutes){
+                           @Value("${app.checkout.reservation-minutes:15}") int reservationMinutes, MarketplaceSettingsService marketplaceSettings){
         this.sessions=sessions;this.checkoutItems=checkoutItems;this.carts=carts;this.cartItems=cartItems;this.variants=variants;this.inventory=inventory;
-        this.inventoryService=inventoryService;this.addresses=addresses;this.referralClicks=referralClicks;this.publicReferralService=publicReferralService;this.users=users;this.shippingService=shippingService;this.reservationMinutes=reservationMinutes;
+        this.inventoryService=inventoryService;this.addresses=addresses;this.referralClicks=referralClicks;this.publicReferralService=publicReferralService;this.users=users;this.shippingService=shippingService;this.reservationMinutes=reservationMinutes;this.marketplaceSettings=marketplaceSettings;
     }
 
     @Transactional
     public CheckoutSessionResponse create(Jwt jwt,CreateCheckoutRequest request){
+        marketplaceSettings.requireOrderingAllowed();
         User buyer=currentBuyer(jwt); String key=request.idempotencyKey().trim();
         Optional<CheckoutSession> existing=sessions.findByBuyerIdAndIdempotencyKey(buyer.getId(),key);
         if(existing.isPresent()) return response(existing.get());

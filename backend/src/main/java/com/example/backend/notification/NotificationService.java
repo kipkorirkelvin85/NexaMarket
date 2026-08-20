@@ -19,10 +19,12 @@ public class NotificationService {
     private static final Sort NEWEST_FIRST = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
     private final NotificationRepository notifications;
     private final UserRepository users;
+    private final NotificationEmailService emailDelivery;
 
-    public NotificationService(NotificationRepository notifications, UserRepository users) {
+    public NotificationService(NotificationRepository notifications, UserRepository users, NotificationEmailService emailDelivery) {
         this.notifications = notifications;
         this.users = users;
+        this.emailDelivery = emailDelivery;
     }
 
     @Transactional
@@ -49,7 +51,9 @@ public class NotificationService {
         notification.setActionUrl(clean(actionUrl));
         notification.setMetadata(clean(metadata));
         notification.setDeduplicationKey(clean(deduplicationKey));
-        return notifications.save(notification);
+        Notification saved = notifications.save(notification);
+        emailDelivery.sendAfterCommit(user, saved);
+        return saved;
     }
 
     @Transactional
