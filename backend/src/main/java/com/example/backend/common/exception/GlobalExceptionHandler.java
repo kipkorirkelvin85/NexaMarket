@@ -5,14 +5,18 @@ import com.example.backend.auth.InvalidRefreshTokenException;
 import com.example.backend.auth.RegistrationRoleNotAllowedException;
 import com.example.backend.common.api.ApiError;
 import com.example.backend.profile.ProfileAlreadyExistsException;
+import com.example.backend.user.CommercialActivityRestrictedException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.LockedException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
@@ -69,6 +73,34 @@ public class GlobalExceptionHandler {
         );
     }
 
+    @ExceptionHandler(LockedException.class)
+    public ResponseEntity<ApiError> handleLockedAccount(
+            LockedException ex,
+            HttpServletRequest request
+    ) {
+        return error(
+                HttpStatus.UNAUTHORIZED,
+                "ACCOUNT_SUSPENDED",
+                "This account has been suspended.",
+                request,
+                Map.of()
+        );
+    }
+
+    @ExceptionHandler(DisabledException.class)
+    public ResponseEntity<ApiError> handleDisabledAccount(
+            DisabledException ex,
+            HttpServletRequest request
+    ) {
+        return error(
+                HttpStatus.UNAUTHORIZED,
+                "ACCOUNT_NOT_ACTIVE",
+                "This account is not currently active.",
+                request,
+                Map.of()
+        );
+    }
+
     @ExceptionHandler(InvalidRefreshTokenException.class)
     public ResponseEntity<ApiError> handleInvalidRefresh(InvalidRefreshTokenException ex, HttpServletRequest request) {
         return error(HttpStatus.UNAUTHORIZED, "INVALID_REFRESH_TOKEN", ex.getMessage(), request, Map.of());
@@ -86,6 +118,20 @@ public class GlobalExceptionHandler {
     }
 
 
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiError> handleTypeMismatch(
+            MethodArgumentTypeMismatchException ex,
+            HttpServletRequest request
+    ) {
+        return error(
+                HttpStatus.BAD_REQUEST,
+                "INVALID_REQUEST",
+                "The requested identifier or parameter has an invalid format.",
+                request,
+                Map.of()
+        );
+    }
+
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ApiError> handleNoResource(NoResourceFoundException ex, HttpServletRequest request) {
         return error(HttpStatus.NOT_FOUND, "ENDPOINT_NOT_FOUND", "The requested API endpoint does not exist.", request, Map.of());
@@ -99,6 +145,21 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<ApiError> handleIllegalState(IllegalStateException ex, HttpServletRequest request) {
         return error(HttpStatus.CONFLICT, "INVALID_STATE", ex.getMessage(), request, Map.of());
+    }
+
+
+    @ExceptionHandler(CommercialActivityRestrictedException.class)
+    public ResponseEntity<ApiError> handleCommercialActivityRestricted(
+            CommercialActivityRestrictedException ex,
+            HttpServletRequest request
+    ) {
+        return error(
+                HttpStatus.FORBIDDEN,
+                "ACCOUNT_RESTRICTED",
+                ex.getMessage(),
+                request,
+                Map.of()
+        );
     }
 
     @ExceptionHandler(AccessDeniedException.class)

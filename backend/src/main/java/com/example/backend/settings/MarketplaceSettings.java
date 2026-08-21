@@ -13,6 +13,13 @@ public class MarketplaceSettings {
     @Column(name = "minimum_agent_payout", nullable = false, precision = 19, scale = 2)
     private BigDecimal minimumAgentPayout;
 
+    @Column(name = "referral_attribution_days", nullable = false)
+    private int referralAttributionDays;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "referral_attribution_model", nullable = false, length = 30)
+    private ReferralAttributionModel referralAttributionModel;
+
     @Column(name = "ordering_enabled", nullable = false)
     private boolean orderingEnabled;
 
@@ -48,6 +55,10 @@ public class MarketplaceSettings {
     public void setId(Long id) { this.id = id; }
     public BigDecimal getMinimumAgentPayout() { return minimumAgentPayout; }
     public void setMinimumAgentPayout(BigDecimal minimumAgentPayout) { this.minimumAgentPayout = minimumAgentPayout; }
+    public int getReferralAttributionDays() { return referralAttributionDays; }
+    public void setReferralAttributionDays(int referralAttributionDays) { this.referralAttributionDays = referralAttributionDays; }
+    public ReferralAttributionModel getReferralAttributionModel() { return referralAttributionModel; }
+    public void setReferralAttributionModel(ReferralAttributionModel referralAttributionModel) { this.referralAttributionModel = referralAttributionModel; }
     public boolean isOrderingEnabled() { return orderingEnabled; }
     public void setOrderingEnabled(boolean orderingEnabled) { this.orderingEnabled = orderingEnabled; }
     public boolean isSellerRegistrationEnabled() { return sellerRegistrationEnabled; }

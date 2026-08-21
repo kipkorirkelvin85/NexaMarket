@@ -21,7 +21,8 @@ public class MarketplaceSettingsService {
     public PublicMarketplaceSettingsResponse publicSettings() {
         MarketplaceSettings s = require();
         return new PublicMarketplaceSettingsResponse(
-                s.getMinimumAgentPayout(), s.isOrderingEnabled(), s.isSellerRegistrationEnabled(),
+                s.getMinimumAgentPayout(), s.getReferralAttributionDays(), s.getReferralAttributionModel(),
+                s.isOrderingEnabled(), s.isSellerRegistrationEnabled(),
                 s.isAgentRegistrationEnabled(), s.isProductSubmissionsEnabled(), s.isMaintenanceMode(),
                 s.getSupportEmail(), s.getSupportPhone(), s.getBuyerSupportMessage()
         );
@@ -31,6 +32,8 @@ public class MarketplaceSettingsService {
     public MarketplaceSettingsResponse update(UpdateMarketplaceSettingsRequest request) {
         MarketplaceSettings s = require();
         s.setMinimumAgentPayout(request.minimumAgentPayout());
+        s.setReferralAttributionDays(request.referralAttributionDays());
+        s.setReferralAttributionModel(request.referralAttributionModel());
         s.setOrderingEnabled(request.orderingEnabled());
         s.setSellerRegistrationEnabled(request.sellerRegistrationEnabled());
         s.setAgentRegistrationEnabled(request.agentRegistrationEnabled());
@@ -44,6 +47,16 @@ public class MarketplaceSettingsService {
 
     @Transactional(readOnly = true)
     public BigDecimal minimumAgentPayout() { return require().getMinimumAgentPayout(); }
+
+    @Transactional(readOnly = true)
+    public int referralAttributionDays() {
+        return require().getReferralAttributionDays();
+    }
+
+    @Transactional(readOnly = true)
+    public ReferralAttributionModel referralAttributionModel() {
+        return require().getReferralAttributionModel();
+    }
 
     @Transactional(readOnly = true)
     public void requireOrderingAllowed() {
@@ -73,7 +86,8 @@ public class MarketplaceSettingsService {
 
     private MarketplaceSettingsResponse response(MarketplaceSettings s) {
         return new MarketplaceSettingsResponse(
-                s.getMinimumAgentPayout(), s.isOrderingEnabled(), s.isSellerRegistrationEnabled(),
+                s.getMinimumAgentPayout(), s.getReferralAttributionDays(), s.getReferralAttributionModel(),
+                s.isOrderingEnabled(), s.isSellerRegistrationEnabled(),
                 s.isAgentRegistrationEnabled(), s.isProductSubmissionsEnabled(), s.isMaintenanceMode(),
                 s.getSupportEmail(), s.getSupportPhone(), s.getBuyerSupportMessage(), s.getUpdatedAt()
         );

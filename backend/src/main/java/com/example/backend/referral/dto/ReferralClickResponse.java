@@ -1,5 +1,6 @@
 package com.example.backend.referral.dto;
 
+import com.example.backend.settings.ReferralAttributionModel;
 import java.time.Instant;
 
 public record ReferralClickResponse(
@@ -8,5 +9,6 @@ public record ReferralClickResponse(
         Long productId,
         String productSlug,
         String productName,
-        String agentCode
+        String agentCode,
+        ReferralAttributionModel attributionModel
 ) {}

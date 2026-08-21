@@ -6,6 +6,7 @@ import com.example.backend.catalog.common.FulfillmentType;
 import com.example.backend.catalog.inventory.*;
 import com.example.backend.catalog.product.*;
 import com.example.backend.checkout.dto.*;
+import com.example.backend.user.CommercialRestrictionService;
 import com.example.backend.common.exception.ResourceNotFoundException;
 import com.example.backend.referral.*;
 import com.example.backend.agent.promotion.AgentPromotionStatus;
@@ -28,7 +29,7 @@ import java.util.*;
 
 @Service
 public class CheckoutService {
-    private final CheckoutSessionRepository sessions; private final CheckoutItemRepository checkoutItems;
+    private final CheckoutSessionRepository sessions; private final CommercialRestrictionService commercialRestrictions; private final CheckoutItemRepository checkoutItems;
     private final CartRepository carts; private final CartItemRepository cartItems; private final ProductVariantRepository variants;
     private final InventoryItemRepository inventory; private final InventoryService inventoryService; private final BuyerAddressRepository addresses;
     private final ReferralClickRepository referralClicks; private final PublicReferralService publicReferralService; private final UserRepository users; private final ShippingService shippingService;
@@ -37,13 +38,13 @@ public class CheckoutService {
     public CheckoutService(CheckoutSessionRepository sessions,CheckoutItemRepository checkoutItems,CartRepository carts,CartItemRepository cartItems,
                            ProductVariantRepository variants,InventoryItemRepository inventory,InventoryService inventoryService,BuyerAddressRepository addresses,
                            ReferralClickRepository referralClicks,PublicReferralService publicReferralService,UserRepository users,ShippingService shippingService,
-                           @Value("${app.checkout.reservation-minutes:15}") int reservationMinutes, MarketplaceSettingsService marketplaceSettings){
+                           @Value("${app.checkout.reservation-minutes:15}") int reservationMinutes, MarketplaceSettingsService marketplaceSettings, CommercialRestrictionService commercialRestrictions){
         this.sessions=sessions;this.checkoutItems=checkoutItems;this.carts=carts;this.cartItems=cartItems;this.variants=variants;this.inventory=inventory;
-        this.inventoryService=inventoryService;this.addresses=addresses;this.referralClicks=referralClicks;this.publicReferralService=publicReferralService;this.users=users;this.shippingService=shippingService;this.reservationMinutes=reservationMinutes;this.marketplaceSettings=marketplaceSettings;
+        this.inventoryService=inventoryService;this.addresses=addresses;this.referralClicks=referralClicks;this.publicReferralService=publicReferralService;this.users=users;this.shippingService=shippingService;this.reservationMinutes=reservationMinutes;this.marketplaceSettings=marketplaceSettings;this.commercialRestrictions=commercialRestrictions;
     }
 
     @Transactional
-    public CheckoutSessionResponse create(Jwt jwt,CreateCheckoutRequest request){
+    public CheckoutSessionResponse create(Jwt jwt,CreateCheckoutRequest request){commercialRestrictions.requireCommercialActivityAllowed(jwt);
         marketplaceSettings.requireOrderingAllowed();
         User buyer=currentBuyer(jwt); String key=request.idempotencyKey().trim();
         Optional<CheckoutSession> existing=sessions.findByBuyerIdAndIdempotencyKey(buyer.getId(),key);

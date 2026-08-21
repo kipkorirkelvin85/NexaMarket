@@ -15,7 +15,7 @@ import java.util.List;
 public class AgentFinanceController {
     private final AgentFinanceQueryService queries; private final AgentPayoutService payouts;
     public AgentFinanceController(AgentFinanceQueryService queries,AgentPayoutService payouts){this.queries=queries;this.payouts=payouts;}
-    @GetMapping("/commissions") public List<CommissionResponse> commissions(@AuthenticationPrincipal Jwt jwt){return queries.commissions(jwt);}
+    @GetMapping("/commissions") public List<AgentCommissionBreakdownResponse> commissions(@AuthenticationPrincipal Jwt jwt){return queries.commissions(jwt);}
     @GetMapping("/wallet") public WalletSummaryResponse wallet(@AuthenticationPrincipal Jwt jwt){return queries.summary(jwt);}
     @GetMapping("/wallet/entries") public List<WalletEntryResponse> entries(@AuthenticationPrincipal Jwt jwt){return queries.entries(jwt);}
     @GetMapping("/payouts") public List<PayoutResponse> payoutHistory(@AuthenticationPrincipal Jwt jwt){return payouts.forAgent(jwt).stream().map(this::payout).toList();}

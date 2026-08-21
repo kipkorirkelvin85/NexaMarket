@@ -96,13 +96,25 @@ export default function CheckoutPage() {
       if (cart.items.length === 0) throw new Error("Your cart is empty.");
       if (cart.items.some((item) => !item.stockSufficient)) throw new Error("Update unavailable cart quantities before checkout.");
       if (requiresAddress && !selectedAddressId) throw new Error("Choose or add a delivery address.");
+
+      const currentAttribution = readStoredAttribution();
+      const currentAttributionApplies = Boolean(
+        currentAttribution &&
+        cart.items.some((item) => item.productId === currentAttribution.productId)
+      );
+
       const response = await authFetch<CheckoutSession>("/buyer/checkout/sessions", {
         method: "POST",
         body: JSON.stringify({
           addressId: selectedAddressId,
           idempotencyKey,
-          attributionToken: attributionApplies ? attribution?.attributionToken ?? null : null,
-          referralCode: !attributionApplies && manualReferralCode.trim() ? manualReferralCode.trim() : null,
+          attributionToken: currentAttributionApplies
+            ? currentAttribution?.attributionToken ?? null
+            : null,
+          referralCode:
+            !currentAttributionApplies && manualReferralCode.trim()
+              ? manualReferralCode.trim()
+              : null,
         }),
       });
       setCheckout(response);

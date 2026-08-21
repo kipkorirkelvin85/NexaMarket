@@ -58,6 +58,7 @@ export type CreateCheckoutInput = {
   addressId: number | null;
   idempotencyKey: string;
   attributionToken: string | null;
+  referralCode: string | null;
 };
 
 export function makeIdempotencyKey() {

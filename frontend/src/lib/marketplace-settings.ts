@@ -1,5 +1,7 @@
 export type MarketplaceSettings = {
   minimumAgentPayout: number;
+  referralAttributionDays: number;
+  referralAttributionModel: "FIRST_TOUCH" | "MOST_RECENT_VALID";
   orderingEnabled: boolean;
   sellerRegistrationEnabled: boolean;
   agentRegistrationEnabled: boolean;

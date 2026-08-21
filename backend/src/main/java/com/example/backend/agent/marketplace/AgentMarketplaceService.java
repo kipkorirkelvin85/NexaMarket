@@ -11,6 +11,7 @@ import com.example.backend.catalog.inventory.ProductVariant;
 import com.example.backend.catalog.inventory.ProductVariantRepository;
 import com.example.backend.catalog.product.*;
 import com.example.backend.common.exception.ResourceNotFoundException;
+import com.example.backend.user.CommercialRestrictionService;
 import com.example.backend.profile.ProfileStatus;
 import com.example.backend.profile.VerificationStatus;
 import com.example.backend.profile.agent.AgentProfile;
@@ -32,6 +33,7 @@ public class AgentMarketplaceService {
     private final ProductVariantRepository variants;
     private final InventoryItemRepository inventory;
     private final AgentPromotionRepository promotions;
+    private final CommercialRestrictionService commercialRestrictions;
 
     public AgentMarketplaceService(
             AgentProfileRepository agents,
@@ -40,7 +42,8 @@ public class AgentMarketplaceService {
             ProductAttributeValueRepository productAttributes,
             ProductVariantRepository variants,
             InventoryItemRepository inventory,
-            AgentPromotionRepository promotions
+            AgentPromotionRepository promotions,
+            CommercialRestrictionService commercialRestrictions
     ) {
         this.agents = agents;
         this.products = products;
@@ -49,6 +52,7 @@ public class AgentMarketplaceService {
         this.variants = variants;
         this.inventory = inventory;
         this.promotions = promotions;
+        this.commercialRestrictions = commercialRestrictions;
     }
 
     @Transactional(readOnly = true)
@@ -86,6 +90,7 @@ public class AgentMarketplaceService {
     }
 
     public AgentMarketProductResponse save(Jwt jwt, Long productId) {
+        commercialRestrictions.requireCommercialActivityAllowed(jwt);
         AgentProfile agent = verifiedAgent(jwt);
         Product product = products.findById(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found."));

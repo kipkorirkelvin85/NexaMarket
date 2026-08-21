@@ -68,3 +68,39 @@ nexamarket-temp/
 
 # Runtime/user-uploaded marketplace media
 backend/nexamarket-media/
+
+# ==============================
+# Local/generated files
+# ==============================
+
+# Frontend dependencies/build
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+
+# Backend build output
+backend/target/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Temporary/backup files
+*.bak
+*.tmp
+*.swp
+*.before-*
+*~
+
+# Local audit output
+nexamarket-api-contract-audit.txt
+nexamarket-full-contract-audit.txt

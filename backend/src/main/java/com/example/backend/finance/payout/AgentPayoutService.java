@@ -33,7 +33,7 @@ public class AgentPayoutService {
     @Transactional
     public AgentPayout request(Jwt jwt, BigDecimal amount, String destinationType, String destinationReference) {
         AgentProfile agent=currentAgent(jwt);
-        BigDecimal minimumPayout=marketplaceSettings.minimumAgentPayout(); if(amount==null||amount.compareTo(minimumPayout)<0) throw new IllegalArgumentException("Payout amount must be at least " + minimumPayout + " KES.");
+        if(amount==null||amount.compareTo(BigDecimal.ZERO)<=0) throw new IllegalArgumentException("Payout amount must be greater than 0 KES.");
         if(destinationType==null||destinationType.isBlank()||destinationReference==null||destinationReference.isBlank()) throw new IllegalArgumentException("Payout destination is required.");
         BigDecimal spendable=availableBalance(agent.getId()).subtract(reservedBalance(agent.getId()));
         if(amount.compareTo(spendable)>0) throw new IllegalStateException("Requested payout exceeds available balance.");
@@ -53,7 +53,112 @@ public class AgentPayoutService {
     @Transactional(readOnly=true) public AgentPayout adminGet(Long id){return get(id);}
     public BigDecimal availableBalance(Long agentId){return wallet.findByAgentIdOrderByOccurredAtDescIdDesc(agentId).stream().map(AgentWalletEntry::getAmount).reduce(BigDecimal.ZERO,BigDecimal::add);}
     private BigDecimal reservedBalance(Long agentId){return payouts.findByAgentIdOrderByCreatedAtDesc(agentId).stream().filter(p->p.getStatus()==AgentPayoutStatus.REQUESTED||p.getStatus()==AgentPayoutStatus.PROCESSING).map(AgentPayout::getAmount).reduce(BigDecimal.ZERO,BigDecimal::add);}
-    private void allocate(AgentPayout p){BigDecimal remaining=p.getAmount();for(AgentCommission c:commissions.findByAgentIdAndStatusOrderByAvailableAtAscIdAsc(p.getAgent().getId(),AgentCommissionStatus.AVAILABLE)){if(remaining.signum()<=0)break;BigDecimal allocated=allocations.findByCommissionId(c.getId()).stream().filter(x->x.getPayout().getStatus()==AgentPayoutStatus.REQUESTED||x.getPayout().getStatus()==AgentPayoutStatus.PROCESSING||x.getPayout().getStatus()==AgentPayoutStatus.PAID).map(AgentPayoutCommission::getAllocatedAmount).reduce(BigDecimal.ZERO,BigDecimal::add);BigDecimal unallocated=c.getAmount().subtract(allocated);if(unallocated.signum()<=0)continue;BigDecimal used=unallocated.min(remaining);AgentPayoutCommission a=new AgentPayoutCommission();a.setPayout(p);a.setCommission(c);a.setAllocatedAmount(used);allocations.save(a);remaining=remaining.subtract(used);}if(remaining.signum()>0)throw new IllegalStateException("Unable to allocate payout to available commissions.");}
+    private void allocate(AgentPayout p) {
+    BigDecimal remaining = p.getAmount();
+
+    List<AgentCommission> available =
+            commissions.findByAgentIdAndStatusOrderByAvailableAtAscIdAsc(
+                    p.getAgent().getId(),
+                    AgentCommissionStatus.AVAILABLE
+            );
+
+    // 1. Prefer a commission whose currently unallocated amount
+    // exactly matches the remaining payout.
+    while (remaining.signum() > 0) {
+
+        AgentCommission exact = null;
+
+        for (AgentCommission c : available) {
+            BigDecimal unallocated = unallocatedAmount(c);
+
+            if (unallocated.compareTo(remaining) == 0) {
+                exact = c;
+                break;
+            }
+        }
+
+        if (exact == null) {
+            break;
+        }
+
+        createAllocation(p, exact, remaining);
+        remaining = BigDecimal.ZERO;
+    }
+
+    // 2. Then consume commissions that can be fully used without
+    // partially consuming a larger commission.
+    for (AgentCommission c : available) {
+        if (remaining.signum() <= 0) {
+            break;
+        }
+
+        BigDecimal unallocated = unallocatedAmount(c);
+
+        if (unallocated.signum() <= 0) {
+            continue;
+        }
+
+        if (unallocated.compareTo(remaining) <= 0) {
+            createAllocation(p, c, unallocated);
+            remaining = remaining.subtract(unallocated);
+        }
+    }
+
+    // 3. Only if necessary, partially consume a larger commission.
+    if (remaining.signum() > 0) {
+        for (AgentCommission c : available) {
+            if (remaining.signum() <= 0) {
+                break;
+            }
+
+            BigDecimal unallocated = unallocatedAmount(c);
+
+            if (unallocated.signum() <= 0) {
+                continue;
+            }
+
+            BigDecimal used = unallocated.min(remaining);
+
+            createAllocation(p, c, used);
+            remaining = remaining.subtract(used);
+        }
+    }
+
+    if (remaining.signum() > 0) {
+        throw new IllegalStateException(
+                "Unable to allocate payout to available commissions."
+        );
+    }
+}
+
+private BigDecimal unallocatedAmount(AgentCommission c) {
+    BigDecimal allocated = allocations
+            .findByCommissionId(c.getId())
+            .stream()
+            .filter(x ->
+                    x.getPayout().getStatus() == AgentPayoutStatus.REQUESTED ||
+                    x.getPayout().getStatus() == AgentPayoutStatus.PROCESSING ||
+                    x.getPayout().getStatus() == AgentPayoutStatus.PAID
+            )
+            .map(AgentPayoutCommission::getAllocatedAmount)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+    return c.getAmount().subtract(allocated);
+}
+
+private void createAllocation(
+        AgentPayout payout,
+        AgentCommission commission,
+        BigDecimal amount
+) {
+    AgentPayoutCommission allocation = new AgentPayoutCommission();
+
+    allocation.setPayout(payout);
+    allocation.setCommission(commission);
+    allocation.setAllocatedAmount(amount);
+
+    allocations.save(allocation);
+}
     private AgentPayout get(Long id){return payouts.findById(id).orElseThrow(()->new ResourceNotFoundException("Payout not found."));}
     private AgentProfile currentAgent(Jwt jwt){AgentProfile a=agents.findByUserId(Long.valueOf(jwt.getSubject())).orElseThrow(()->new ResourceNotFoundException("Agent profile not found."));if(a.getVerificationStatus()!=VerificationStatus.VERIFIED||a.getStatus()!=ProfileStatus.ACTIVE)throw new IllegalStateException("Agent account must be active and verified.");return a;}
     private void addEvent(AgentPayout p,String type,String note){AgentPayoutEvent e=new AgentPayoutEvent();e.setPayout(p);e.setEventType(type);e.setNote(note);e.setOccurredAt(Instant.now());events.save(e);}

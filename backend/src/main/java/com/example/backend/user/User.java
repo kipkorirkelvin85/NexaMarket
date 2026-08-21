@@ -51,6 +51,16 @@ public class User {
     @Column(nullable = false, length = 30)
     private UserStatus status = UserStatus.ACTIVE;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "commercial_restriction", nullable = false, length = 30)
+    private CommercialRestriction commercialRestriction = CommercialRestriction.NONE;
+
+    @Column(name = "restricted_at")
+    private Instant restrictedAt;
+
+    @Column(name = "restriction_reason", length = 500)
+    private String restrictionReason;
+
     @Column(name = "email_verified", nullable = false)
     private boolean emailVerified;
 

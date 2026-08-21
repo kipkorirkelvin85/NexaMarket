@@ -27,6 +27,10 @@ type Commission = {
   amount: number;
   currency: string;
   status: string;
+  displayStatus: string;
+  paidAmount: number;
+  reservedAmount: number;
+  remainingAmount: number;
   confirmedAt?: string;
   availableAt?: string;
   paidAt?: string;
@@ -64,8 +68,9 @@ export default function AgentFinancePage() {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [payouts, setPayouts] = useState<Payout[]>([]);
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [amount, setAmount] = useState("10");
+  const [amount, setAmount] = useState("1");
   const [destination, setDestination] = useState("");
 
   const load = useCallback(async () => {
@@ -98,15 +103,22 @@ export default function AgentFinancePage() {
     try {
       setBusy(true);
       setError("");
+      setMessage("");
+
+      const requestedAmount = Number(amount);
 
       await financeFetch("/agent/payouts", {
         method: "POST",
         body: JSON.stringify({
-          amount: Number(amount),
+          amount: requestedAmount,
           destinationType: "MPESA",
           destinationReference: destination.trim(),
         }),
       });
+
+      setMessage(
+        `Payout request for ${kes(requestedAmount)} submitted successfully.`
+      );
 
       setDestination("");
       await load();
@@ -126,6 +138,12 @@ export default function AgentFinancePage() {
       >
         {error ? <ErrorBox message={error} /> : null}
 
+        {message ? (
+          <div className="rounded-3xl border border-green-200 bg-green-50 p-4 text-sm font-semibold text-green-900">
+            {message}
+          </div>
+        ) : null}
+
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Metric label="Available" value={wallet?.availableBalance || 0} />
           <Metric label="Pending earnings" value={wallet?.pendingEarnings || 0} />
@@ -142,7 +160,6 @@ export default function AgentFinancePage() {
               Amount (KES)
               <input
                 className="field-input"
-                min="10"
                 step="0.01"
                 type="number"
                 value={amount}
@@ -180,10 +197,13 @@ export default function AgentFinancePage() {
                 <thead className="data-table-head">
                   <tr className="data-table-head-row">
                     <th className="data-table-th">Order</th>
-                    <th className="data-table-th">Amount</th>
+                    <th className="data-table-th">Commission</th>
+                    <th className="data-table-th">Paid out</th>
+                    <th className="data-table-th">Reserved</th>
+                    <th className="data-table-th">Withdrawable</th>
                     <th className="data-table-th">Status</th>
-                    <th className="data-table-th">Available</th>
-                    <th className="data-table-th">Paid</th>
+                    <th className="data-table-th">Available since</th>
+                    <th className="data-table-th">Fully paid</th>
                   </tr>
                 </thead>
 
@@ -193,18 +213,36 @@ export default function AgentFinancePage() {
                       key={c.id}
                       className="data-table-row"
                     >
-                      <td className="data-table-cell data-table-key">#{c.orderId}</td>
+                      <td className="data-table-cell data-table-key">
+                        #{c.orderId}
+                      </td>
+
                       <td className="data-table-cell data-table-value">
                         {kes(c.amount)}
                       </td>
+
                       <td className="data-table-cell">
-                        <Status value={c.status} />
+                        {kes(c.paidAmount)}
                       </td>
+
+                      <td className="data-table-cell">
+                        {kes(c.reservedAmount)}
+                      </td>
+
+                      <td className="data-table-cell data-table-value">
+                        {kes(c.remainingAmount)}
+                      </td>
+
+                      <td className="data-table-cell">
+                        <Status value={c.displayStatus} />
+                      </td>
+
                       <td className="data-table-cell data-table-muted">
                         {c.availableAt
                           ? new Date(c.availableAt).toLocaleString()
                           : "—"}
                       </td>
+
                       <td className="data-table-cell data-table-muted">
                         {c.paidAt
                           ? new Date(c.paidAt).toLocaleString()

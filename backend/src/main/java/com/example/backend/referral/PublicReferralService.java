@@ -11,7 +11,7 @@ import com.example.backend.profile.ProfileStatus;
 import com.example.backend.profile.VerificationStatus;
 import com.example.backend.profile.agent.AgentProfile;
 import com.example.backend.referral.dto.ReferralClickResponse;
-import org.springframework.beans.factory.annotation.Value;
+import com.example.backend.settings.MarketplaceSettingsService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,16 +30,16 @@ public class PublicReferralService {
     private final ReferralLinkRepository links;
     private final ReferralClickRepository clicks;
     private final SecureRandom random = new SecureRandom();
-    private final int attributionDays;
+    private final MarketplaceSettingsService marketplaceSettings;
 
     public PublicReferralService(
             ReferralLinkRepository links,
             ReferralClickRepository clicks,
-            @Value("${app.referrals.attribution-days:30}") int attributionDays
+            MarketplaceSettingsService marketplaceSettings
     ) {
         this.links = links;
         this.clicks = clicks;
-        this.attributionDays = attributionDays;
+        this.marketplaceSettings = marketplaceSettings;
     }
 
     public ReferralClickResponse registerClick(String referralCode) {
@@ -59,6 +59,7 @@ public class PublicReferralService {
         }
 
         String rawToken = newAttributionToken();
+        int attributionDays = marketplaceSettings.referralAttributionDays();
         Instant expiresAt = Instant.now().plus(attributionDays, ChronoUnit.DAYS);
         ReferralClick click = new ReferralClick();
         click.setReferralLink(link);
@@ -66,7 +67,15 @@ public class PublicReferralService {
         click.setExpiresAt(expiresAt);
         clicks.saveAndFlush(click);
 
-        return new ReferralClickResponse(rawToken, expiresAt, product.getId(), product.getSlug(), product.getName(), agent.getAgentCode());
+        return new ReferralClickResponse(
+                rawToken,
+                expiresAt,
+                product.getId(),
+                product.getSlug(),
+                product.getName(),
+                agent.getAgentCode(),
+                marketplaceSettings.referralAttributionModel()
+        );
     }
 
     private String newAttributionToken() {

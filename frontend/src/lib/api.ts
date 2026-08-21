@@ -62,6 +62,7 @@ export type AdminUserResponse = {
   firstName: string;
   lastName: string;
   status: string;
+  commercialRestriction: "NONE" | "RESTRICTED";
   emailVerified: boolean;
   phoneVerified: boolean;
   roles: Role[];

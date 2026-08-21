@@ -4,6 +4,7 @@ import com.example.backend.agent.promotion.AgentPromotion;
 import com.example.backend.agent.promotion.AgentPromotionRepository;
 import com.example.backend.agent.promotion.AgentPromotionStatus;
 import com.example.backend.agent.referral.dto.AgentShareKitResponse;
+import com.example.backend.agent.referral.dto.AgentReferralDashboardResponse;
 import com.example.backend.catalog.inventory.InventoryItem;
 import com.example.backend.catalog.inventory.InventoryItemRepository;
 import com.example.backend.catalog.inventory.ProductVariant;
@@ -97,6 +98,51 @@ public class AgentReferralService {
                 frontendBaseUrl + "/r/" + link.getReferralCode(),
                 trackedClicks,
                 media
+        );
+    }
+
+
+    @Transactional
+    public AgentReferralDashboardResponse dashboard(Jwt jwt) {
+        AgentProfile agent = verifiedAgent(jwt);
+
+        var activePromotions = promotions.findAllByAgentIdAndStatusOrderByUpdatedAtDesc(
+                agent.getId(),
+                AgentPromotionStatus.ACTIVE
+        );
+
+        var rows = activePromotions.stream()
+                .map(promotion -> {
+                    ReferralLink link = links.findByPromotionId(promotion.getId())
+                            .orElseGet(() -> createLink(promotion));
+
+                    long clickCount = clicks.countByReferralLinkId(link.getId());
+
+                    return new AgentReferralDashboardResponse.ReferralRow(
+                            promotion.getProduct().getId(),
+                            promotion.getProduct().getName(),
+                            promotion.getProduct().getSlug(),
+                            link.getReferralCode(),
+                            frontendBaseUrl + "/r/" + link.getReferralCode(),
+                            link.getStatus().name(),
+                            clickCount,
+                            link.getCreatedAt()
+                    );
+                })
+                .toList();
+
+        long totalClicks = rows.stream()
+                .mapToLong(AgentReferralDashboardResponse.ReferralRow::clicks)
+                .sum();
+
+        long activeLinks = rows.stream()
+                .filter(row -> "ACTIVE".equals(row.status()))
+                .count();
+
+        return new AgentReferralDashboardResponse(
+                activeLinks,
+                totalClicks,
+                rows
         );
     }
 

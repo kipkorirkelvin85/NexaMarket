@@ -12,6 +12,8 @@ import type { MarketplaceSettings } from "@/lib/marketplace-settings";
 
 const emptySettings: MarketplaceSettings = {
   minimumAgentPayout: 0,
+  referralAttributionDays: 30,
+  referralAttributionModel: "MOST_RECENT_VALID",
   orderingEnabled: true,
   sellerRegistrationEnabled: true,
   agentRegistrationEnabled: true,
@@ -65,6 +67,8 @@ export default function AdminSettingsPage() {
         method: "PUT",
         body: JSON.stringify({
           minimumAgentPayout: Number(settings.minimumAgentPayout),
+          referralAttributionDays: Number(settings.referralAttributionDays),
+          referralAttributionModel: settings.referralAttributionModel,
           orderingEnabled: settings.orderingEnabled,
           sellerRegistrationEnabled: settings.sellerRegistrationEnabled,
           agentRegistrationEnabled: settings.agentRegistrationEnabled,
@@ -88,7 +92,7 @@ export default function AdminSettingsPage() {
     {error && <div className="error-state mb-5">{error}</div>}
     {saved && <div className="mb-5 flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-bold text-emerald-800"><BadgeCheck className="size-5"/>{saved}</div>}
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <MetricCard icon={Settings} label="Configuration areas" value="4 active" supportingText="Commercial, availability, onboarding and support."/>
+      <MetricCard icon={Settings} label="Configuration areas" value="5 active" supportingText="Commercial, referral attribution, availability, onboarding and support."/>
       <MetricCard icon={Percent} label="Current platform fee" value={fee ? `${fee.feePercent}%` : "—"} variant="accent"/>
       <MetricCard icon={ShoppingCart} label="Ordering" value={settings.orderingEnabled && !settings.maintenanceMode ? "Enabled" : "Paused"} variant={settings.orderingEnabled && !settings.maintenanceMode ? "success" : "warning"}/>
       <MetricCard icon={ShieldCheck} label="Maintenance mode" value={settings.maintenanceMode ? "ON" : "OFF"} variant={settings.maintenanceMode ? "danger" : "success"}/>
@@ -101,9 +105,88 @@ export default function AdminSettingsPage() {
           <button type="submit" className="btn btn-primary" disabled={savingFee || feePercent === ""}>{savingFee?<LoaderCircle className="size-4 animate-spin"/>:<Settings className="size-4"/>}{savingFee?"Saving…":"Save platform fee"}</button>
         </form>
         <form onSubmit={saveMarketplace} className="mt-7 border-t pt-6">
-          <label className="field-label">Minimum Agent payout (KES)<input type="number" min="0" step="0.01" required className="field-input" value={settings.minimumAgentPayout} onChange={e=>update("minimumAgentPayout", Number(e.target.value))}/></label>
+          
           <p className="mt-2 text-xs leading-5 text-muted-foreground">Agents must have at least this amount before requesting a payout. Existing paid payouts are never rewritten.</p>
           <button type="submit" className="btn btn-primary mt-5" disabled={savingSettings}>{savingSettings?<LoaderCircle className="size-4 animate-spin"/>:<Settings className="size-4"/>}{savingSettings?"Saving…":"Save marketplace settings"}</button>
+        </form>
+      </SectionCard>
+
+      <SectionCard
+        title="Referral attribution"
+        description="Controls how long referral credit remains valid and which Agent receives attribution when multiple valid referral links are visited."
+      >
+        <form onSubmit={saveMarketplace} className="space-y-5">
+          <label className="field-label">
+            Attribution window (days)
+            <input
+              type="number"
+              min="1"
+              max="365"
+              required
+              className="field-input"
+              value={settings.referralAttributionDays}
+              onChange={e => update("referralAttributionDays", Number(e.target.value))}
+            />
+          </label>
+
+          <div>
+            <p className="field-label">Attribution model</p>
+
+            <div className="mt-2 grid gap-3">
+              <label className={`cursor-pointer rounded-2xl border p-4 ${
+                settings.referralAttributionModel === "MOST_RECENT_VALID"
+                  ? "border-primary bg-primary/5"
+                  : "bg-white"
+              }`}>
+                <div className="flex items-start gap-3">
+                  <input
+                    type="radio"
+                    name="referralAttributionModel"
+                    className="mt-1"
+                    checked={settings.referralAttributionModel === "MOST_RECENT_VALID"}
+                    onChange={() => update("referralAttributionModel", "MOST_RECENT_VALID")}
+                  />
+                  <span>
+                    <span className="block font-black text-navy">Most recent valid referral</span>
+                    <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                      The latest valid Agent referral replaces an earlier active attribution before checkout.
+                    </span>
+                  </span>
+                </div>
+              </label>
+
+              <label className={`cursor-pointer rounded-2xl border p-4 ${
+                settings.referralAttributionModel === "FIRST_TOUCH"
+                  ? "border-primary bg-primary/5"
+                  : "bg-white"
+              }`}>
+                <div className="flex items-start gap-3">
+                  <input
+                    type="radio"
+                    name="referralAttributionModel"
+                    className="mt-1"
+                    checked={settings.referralAttributionModel === "FIRST_TOUCH"}
+                    onChange={() => update("referralAttributionModel", "FIRST_TOUCH")}
+                  />
+                  <span>
+                    <span className="block font-black text-navy">First touch</span>
+                    <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                      The first valid referral remains attributed until its attribution window expires.
+                    </span>
+                  </span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <p className="text-xs leading-5 text-muted-foreground">
+            Changes affect new referral clicks only. Existing order attribution snapshots are preserved.
+          </p>
+
+          <button type="submit" className="btn btn-primary" disabled={savingSettings}>
+            {savingSettings ? <LoaderCircle className="size-4 animate-spin"/> : <Settings className="size-4"/>}
+            {savingSettings ? "Saving…" : "Save referral settings"}
+          </button>
         </form>
       </SectionCard>
 
