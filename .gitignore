@@ -104,3 +104,38 @@ logs/
 # Local audit output
 nexamarket-api-contract-audit.txt
 nexamarket-full-contract-audit.txt
+
+# ============================================================
+# Flutter / Dart mobile app
+# ============================================================
+
+# Dart / Flutter generated files
+**/.dart_tool/
+**/.pub/
+**/.packages
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/.metadata
+
+# Flutter Android generated/local configuration
+**/android/.gradle/
+**/android/local.properties
+
+# Flutter iOS generated dependencies
+**/ios/Pods/
+**/ios/.symlinks/
+**/ios/Flutter/ephemeral/
+
+# Flutter macOS generated dependencies
+**/macos/Pods/
+**/macos/.symlinks/
+**/macos/Flutter/ephemeral/
+
+# Signing material - NEVER commit
+**/*.jks
+**/*.keystore
+**/key.properties
+
+# Local NexaMarket working artifacts
+nexamarket_frontend.zip
+nexamarket-ui-audit.txt
