@@ -120,6 +120,7 @@ const tabs = [
 ] as const;
 
 type Tab = (typeof tabs)[number];
+const financeExceptionReferenceTime = Date.now();
 
 export default function AdminFinancePage() {
   const [overview, setOverview] = useState<Overview | null>(null);
@@ -168,16 +169,16 @@ export default function AdminFinancePage() {
   }, []);
 
   useEffect(() => {
-    void load();
+    void Promise.resolve().then(load);
   }, [load]);
 
-  const match = (...values: (string | number | undefined)[]) =>
+  const match = useCallback((...values: (string | number | undefined)[]) =>
     !query ||
     values.some((value) =>
       String(value ?? "")
         .toLowerCase()
         .includes(query.toLowerCase())
-    );
+    ), [query]);
 
   const filteredPayouts = useMemo(
     () =>
@@ -191,7 +192,7 @@ export default function AdminFinancePage() {
             item.providerReference
           )
       ),
-    [payouts, status, query]
+    [payouts, status, match]
   );
 
   const filteredSettlements = useMemo(
@@ -208,7 +209,7 @@ export default function AdminFinancePage() {
             item.providerReference
           )
       ),
-    [settlements, status, query]
+    [settlements, status, match]
   );
 
   const filteredCommissions = useMemo(
@@ -226,7 +227,7 @@ export default function AdminFinancePage() {
             item.status
           )
       ),
-    [commissions, status, query]
+    [commissions, status, match]
   );
 
   const filteredWallets = useMemo(
@@ -234,7 +235,7 @@ export default function AdminFinancePage() {
       wallets.filter((item) =>
         match(item.agentId, item.agentCode, item.displayName)
       ),
-    [wallets, query]
+    [wallets, match]
   );
 
   const eligibleSnapshots = useMemo(
@@ -250,7 +251,7 @@ export default function AdminFinancePage() {
             snapshot.sellerOrderId
           )
       ),
-    [snapshots, query]
+    [snapshots, match]
   );
 
   const exceptionPayouts = payouts.filter(
@@ -258,7 +259,7 @@ export default function AdminFinancePage() {
       item.status === "FAILED" ||
       (item.status === "PROCESSING" &&
         item.processingAt &&
-        Date.now() - new Date(item.processingAt).getTime() > 86_400_000)
+        financeExceptionReferenceTime - new Date(item.processingAt).getTime() > 86_400_000)
   );
 
   const exceptionSettlements = settlements.filter(
@@ -266,7 +267,7 @@ export default function AdminFinancePage() {
       item.status === "FAILED" ||
       (item.status === "PROCESSING" &&
         item.processingAt &&
-        Date.now() - new Date(item.processingAt).getTime() > 86_400_000)
+        financeExceptionReferenceTime - new Date(item.processingAt).getTime() > 86_400_000)
   );
 
   const exceptionCommissions = commissions.filter(

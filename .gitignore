@@ -139,3 +139,9 @@ nexamarket-full-contract-audit.txt
 # Local NexaMarket working artifacts
 nexamarket_frontend.zip
 nexamarket-ui-audit.txt
+
+# Environment files are intentionally version-controlled
+!.env
+!.env.*
+!**/.env
+!**/.env.*

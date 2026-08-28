@@ -1,15 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useState } from "react";
 import { useAuth } from "@/components/auth/auth-provider";
 import type { UserResponse } from "@/lib/api";
 
 export default function AccountPage() {
   const { user, loading, authFetch, refreshSession } = useAuth();
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
-  const [phoneNumber, setPhoneNumber] = useState("");
+  const [profile, setProfile] = useState<{ userId: number; firstName: string; lastName: string; phoneNumber: string } | null>(null);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -17,17 +15,12 @@ export default function AccountPage() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    if (!user) return;
-    setFirstName(user.firstName);
-    setLastName(user.lastName);
-    setPhoneNumber(user.phoneNumber ?? "");
-  }, [user]);
-
   async function saveProfile(event: FormEvent) {
     event.preventDefault(); setSaving(true); setError(null); setMessage(null);
     try {
-      await authFetch<UserResponse>("/account", { method: "PATCH", body: JSON.stringify({ firstName, lastName, phoneNumber: phoneNumber || null }) });
+      if (!user) return;
+      const current = profile?.userId === user.id ? profile : { userId: user.id, firstName: user.firstName, lastName: user.lastName, phoneNumber: user.phoneNumber ?? "" };
+      await authFetch<UserResponse>("/account", { method: "PATCH", body: JSON.stringify({ firstName: current.firstName, lastName: current.lastName, phoneNumber: current.phoneNumber || null }) });
       await refreshSession();
       setMessage("Account information updated.");
     } catch (e) { setError(e instanceof Error ? e.message : "Could not update account."); }
@@ -49,6 +42,8 @@ export default function AccountPage() {
   if (loading) return <main className="mx-auto max-w-4xl p-6">Loading account…</main>;
   if (!user) return <main className="mx-auto max-w-4xl p-6">Please sign in to manage your account.</main>;
 
+  const currentProfile = profile?.userId === user.id ? profile : { userId: user.id, firstName: user.firstName, lastName: user.lastName, phoneNumber: user.phoneNumber ?? "" };
+  const updateProfile = (patch: Partial<Omit<typeof currentProfile, "userId">>) => setProfile({ ...currentProfile, ...patch });
   const buyer = user.roles.includes("BUYER");
   return <main className="mx-auto max-w-4xl space-y-8 p-6">
     <div><h1 className="text-3xl font-semibold">Account Settings</h1><p className="mt-2 text-sm text-gray-600">Manage your personal information and account security.</p></div>
@@ -58,9 +53,9 @@ export default function AccountPage() {
     <section className="rounded-xl border p-5">
       <h2 className="text-xl font-semibold">Personal information</h2>
       <form onSubmit={saveProfile} className="mt-4 grid gap-4 sm:grid-cols-2">
-        <label className="text-sm">First name<input className="mt-1 w-full rounded-lg border p-2" value={firstName} onChange={e=>setFirstName(e.target.value)} required /></label>
-        <label className="text-sm">Last name<input className="mt-1 w-full rounded-lg border p-2" value={lastName} onChange={e=>setLastName(e.target.value)} required /></label>
-        <label className="text-sm sm:col-span-2">Phone number<input className="mt-1 w-full rounded-lg border p-2" value={phoneNumber} onChange={e=>setPhoneNumber(e.target.value)} placeholder="+254…" /></label>
+        <label className="text-sm">First name<input className="mt-1 w-full rounded-lg border p-2" value={currentProfile.firstName} onChange={e=>updateProfile({firstName:e.target.value})} required /></label>
+        <label className="text-sm">Last name<input className="mt-1 w-full rounded-lg border p-2" value={currentProfile.lastName} onChange={e=>updateProfile({lastName:e.target.value})} required /></label>
+        <label className="text-sm sm:col-span-2">Phone number<input className="mt-1 w-full rounded-lg border p-2" value={currentProfile.phoneNumber} onChange={e=>updateProfile({phoneNumber:e.target.value})} placeholder="+254…" /></label>
         <label className="text-sm sm:col-span-2">Email<input className="mt-1 w-full rounded-lg border bg-gray-50 p-2" value={user.email} readOnly /></label>
         <div className="sm:col-span-2 text-xs text-gray-600">Email: {user.emailVerified ? "verified" : "not verified"} · Phone: {user.phoneVerified ? "verified" : "not verified"}</div>
         <button disabled={saving} className="w-fit rounded-lg border px-4 py-2 text-sm font-medium">Save changes</button>

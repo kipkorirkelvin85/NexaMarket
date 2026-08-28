@@ -16,17 +16,17 @@ export function ProductCard({ product }: { product: ProductCardData }) {
         {product.badge && <span className="absolute left-3 top-3 rounded-full bg-primary px-2.5 py-1 text-[10px] font-bold text-white">{product.badge}</span>}
       </div>
       <div className="p-4.5">
-        <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-primary">{product.category}</p>
-        <h3 className="mt-1.5 line-clamp-1 text-base font-extrabold text-navy">{product.name}</h3>
+        <p className="text-sm font-semibold uppercase tracking-[0.08em] text-primary">{product.category}</p>
+        <h3 className="mt-1.5 line-clamp-1 text-lg font-bold text-navy">{product.name}</h3>
         <div className="mt-2 flex items-end gap-2">
-          <span className="text-lg font-black tracking-tight text-navy">{formatPrice(product.price)}</span>
-          {product.previousPrice && <span className="pb-0.5 text-xs text-muted-foreground line-through">{formatPrice(product.previousPrice)}</span>}
+          <span className="text-xl font-bold tracking-tight text-navy">{formatPrice(product.price)}</span>
+          {product.previousPrice && <span className="pb-0.5 text-sm text-slate-600 line-through">{formatPrice(product.previousPrice)}</span>}
         </div>
-        <div className="mt-3 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+        <div className="mt-3 flex items-center justify-between gap-2 text-sm text-slate-600">
           <span className="flex items-center gap-1"><Star className="size-3.5 fill-amber text-amber" /> {product.rating} <span>({product.reviews})</span></span>
           {product.location && <span className="flex min-w-0 items-center gap-1 truncate"><MapPin className="size-3.5 shrink-0" />{product.location}</span>}
         </div>
-        <div className="mt-4 flex items-center gap-2 border-t border-border/70 pt-3 text-[11px] font-semibold text-emerald-700">
+        <div className="mt-4 flex items-center gap-2 border-t border-border/70 pt-3 text-sm font-semibold text-emerald-700">
           <ShieldCheck className="size-3.5" /> Buyer protection
         </div>
       </div>

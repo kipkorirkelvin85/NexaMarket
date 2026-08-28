@@ -88,13 +88,13 @@ export default function AgentFinancePage() {
       setCommissions(c);
       setEntries(e);
       setPayouts(p);
-    } catch (e: any) {
-      setError(e.message || "Failed to load finance data.");
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Failed to load finance data.");
     }
   }, []);
 
   useEffect(() => {
-    load();
+    void Promise.resolve().then(load);
   }, [load]);
 
   async function requestPayout(ev: React.FormEvent) {
@@ -122,8 +122,8 @@ export default function AgentFinancePage() {
 
       setDestination("");
       await load();
-    } catch (e: any) {
-      setError(e.message);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Failed to request payout.");
     } finally {
       setBusy(false);
     }

@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 import {
   CheckCircle2,
   CircleX,
-  CreditCard,
   LoaderCircle,
   RefreshCw,
 } from "lucide-react";
@@ -12,6 +11,7 @@ import { RouteGuard } from "@/components/auth/route-guard";
 import { useAuth } from "@/components/auth/auth-provider";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { adminNav } from "@/components/admin/admin-nav";
+import { OperationalTable, ResponsiveTableWrapper, TableBody, TableCell, TableEmptyState, TableHead, TableHeader, TableRow } from "@/components/ui/operational-table";
 import { formatKes } from "@/lib/catalog";
 import {
   paymentStatusClasses,
@@ -163,24 +163,28 @@ export default function AdminPaymentsPage() {
             No payments have been created yet.
           </div>
         ) : (
-          <div className="space-y-5">
-            {payments.map((payment) => (
-              <PaymentCard
-                key={payment.id}
-                payment={payment}
-                busy={busyId === payment.id}
-                onConfirm={confirm}
-                onFail={fail}
-              />
-            ))}
-          </div>
+          <ResponsiveTableWrapper>
+            <OperationalTable className="min-w-[1100px]">
+              <TableHead><TableRow className="hover:bg-transparent"><TableHeader>Payment reference</TableHeader><TableHeader>Order</TableHeader><TableHeader>Amount</TableHeader><TableHeader>Method / provider</TableHeader><TableHeader>Status</TableHeader><TableHeader>Created / updated</TableHeader><TableHeader>Attempts</TableHeader><TableHeader className="text-right">Action</TableHeader></TableRow></TableHead>
+              <TableBody>{payments.map((payment) => <TableRow key={payment.id}>
+                <TableCell><p className="data-table-key">{payment.paymentReference}</p><p className="text-xs text-muted-foreground">Payment #{payment.id}</p></TableCell>
+                <TableCell><p className="font-bold">{payment.orderNumber}</p><p className="text-xs text-muted-foreground">Order #{payment.orderId}</p></TableCell>
+                <TableCell className="data-table-value whitespace-nowrap">{formatKes(payment.amount)}</TableCell>
+                <TableCell><p>{payment.method.replaceAll("_", " ")}</p><p className="text-xs text-muted-foreground">{payment.provider.replaceAll("_", " ")}</p></TableCell>
+                <TableCell><span className={`status-pill ${paymentStatusClasses(payment.status)}`}>{paymentStatusLabel(payment.status)}</span>{payment.paidAt && <p className="mt-1 whitespace-nowrap text-xs text-emerald-700">Paid {new Date(payment.paidAt).toLocaleString()}</p>}</TableCell>
+                <TableCell className="whitespace-nowrap text-xs text-muted-foreground"><p>{payment.createdAt ? new Date(payment.createdAt).toLocaleString() : "—"}</p><p>{payment.updatedAt ? new Date(payment.updatedAt).toLocaleString() : "—"}</p></TableCell>
+                <TableCell><details><summary className="cursor-pointer font-bold text-primary">{payment.attempts.length} attempt{payment.attempts.length === 1 ? "" : "s"}</summary><div className="mt-3 w-[760px] max-w-[75vw]"><AttemptsTable payment={payment} /></div></details></TableCell>
+                <TableCell><PaymentActions payment={payment} busy={busyId === payment.id} onConfirm={confirm} onFail={fail} /></TableCell>
+              </TableRow>)}</TableBody>
+            </OperationalTable>
+          </ResponsiveTableWrapper>
         )}
       </DashboardShell>
     </RouteGuard>
   );
 }
 
-function PaymentCard({
+function PaymentActions({
   payment,
   busy,
   onConfirm,
@@ -199,144 +203,7 @@ function PaymentCard({
     payment.status !== "REFUNDED";
 
   return (
-    <article className="rounded-[2rem] border bg-white p-5 sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex gap-3">
-          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-            <CreditCard className="size-5" />
-          </span>
-
-          <div>
-            <p className="text-xs font-black uppercase tracking-wider text-primary">
-              Payment #{payment.id}
-            </p>
-
-            <h2 className="mt-1 text-xl font-black text-navy">
-              {payment.orderNumber}
-            </h2>
-
-            <p className="mt-1 text-sm text-muted-foreground">
-              Order #{payment.orderId}
-            </p>
-          </div>
-        </div>
-
-        <span
-          className={`rounded-full px-3 py-1 text-[10px] font-black uppercase tracking-wider ${paymentStatusClasses(
-            payment.status
-          )}`}
-        >
-          {paymentStatusLabel(payment.status)}
-        </span>
-      </div>
-
-      <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Info
-          label="Amount"
-          value={formatKes(payment.amount)}
-        />
-
-        <Info
-          label="Method"
-          value={payment.method.replaceAll("_", " ")}
-        />
-
-        <Info
-          label="Provider"
-          value={payment.provider.replaceAll("_", " ")}
-        />
-
-        <Info
-          label="Payment reference"
-          value={payment.paymentReference}
-        />
-      </div>
-
-      {payment.paidAt && (
-        <div className="mt-4 flex gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
-          <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-emerald-700" />
-
-          <div>
-            <p className="font-black text-emerald-900">
-              Payment confirmed
-            </p>
-
-            <p className="mt-1 text-sm text-emerald-800">
-              {new Date(payment.paidAt).toLocaleString()}
-            </p>
-          </div>
-        </div>
-      )}
-
-      <div className="mt-6">
-        <p className="text-xs font-black uppercase tracking-wider text-muted-foreground">
-          Attempts
-        </p>
-
-        <div className="mt-3 space-y-3">
-          {payment.attempts.map((attempt) => (
-            <div
-              key={attempt.id}
-              className="rounded-2xl border bg-surface-soft p-4"
-            >
-              <div className="flex flex-wrap justify-between gap-3">
-                <div>
-                  <p className="font-black text-navy">
-                    Attempt #{attempt.attemptNumber}
-                  </p>
-
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {new Date(
-                      attempt.initiatedAt
-                    ).toLocaleString()}
-                  </p>
-                </div>
-
-                <span className="text-xs font-black uppercase tracking-wider text-slate-700">
-                  {attempt.status.replaceAll("_", " ")}
-                </span>
-              </div>
-
-              <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
-                <Detail
-                  label="Idempotency key"
-                  value={attempt.idempotencyKey}
-                />
-
-                <Detail
-                  label="Provider reference"
-                  value={attempt.providerReference || "—"}
-                />
-
-                <Detail
-                  label="Failure code"
-                  value={attempt.failureCode || "—"}
-                />
-
-                <Detail
-                  label="Completed"
-                  value={
-                    attempt.completedAt
-                      ? new Date(
-                          attempt.completedAt
-                        ).toLocaleString()
-                      : "—"
-                  }
-                />
-              </div>
-
-              {attempt.failureMessage && (
-                <div className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">
-                  {attempt.failureMessage}
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {canOperate && (
-        <div className="mt-6 flex flex-wrap gap-3 border-t pt-5">
+      canOperate ? <div className="flex justify-end gap-2">
           <button
             type="button"
             disabled={busy}
@@ -348,7 +215,7 @@ function PaymentCard({
             ) : (
               <CheckCircle2 className="size-4" />
             )}
-            Manual confirm
+            <span className="sr-only">Manual confirm payment {payment.paymentReference}</span><span aria-hidden="true">Confirm</span>
           </button>
 
           <button
@@ -358,47 +225,12 @@ function PaymentCard({
             className="btn border border-red-200 bg-red-50 text-red-700 hover:bg-red-100"
           >
             <CircleX className="size-4" />
-            Manual fail
+            <span className="sr-only">Manual fail payment {payment.paymentReference}</span><span aria-hidden="true">Fail</span>
           </button>
-        </div>
-      )}
-    </article>
+        </div> : <span className="block text-right text-xs text-muted-foreground">No action</span>
   );
 }
 
-function Info({
-  label,
-  value,
-}: {
-  label: string;
-  value: string;
-}) {
-  return (
-    <div className="rounded-2xl bg-surface-soft p-4">
-      <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
-        {label}
-      </p>
-
-      <p className="mt-1 break-all text-sm font-black text-navy">
-        {value}
-      </p>
-    </div>
-  );
-}
-
-function Detail({
-  label,
-  value,
-}: {
-  label: string;
-  value: string;
-}) {
-  return (
-    <p className="text-muted-foreground">
-      {label}:{" "}
-      <span className="break-all font-bold text-slate-800">
-        {value}
-      </span>
-    </p>
-  );
+function AttemptsTable({ payment }: { payment: Payment }) {
+  return <ResponsiveTableWrapper><OperationalTable className="min-w-[720px] bg-white"><TableHead><TableRow className="hover:bg-transparent"><TableHeader>Attempt</TableHeader><TableHeader>Status</TableHeader><TableHeader>Provider reference</TableHeader><TableHeader>Initiated</TableHeader><TableHeader>Completed</TableHeader><TableHeader>Failure</TableHeader></TableRow></TableHead><TableBody>{payment.attempts.length === 0 ? <TableEmptyState colSpan={6}>No attempts recorded.</TableEmptyState> : payment.attempts.map((attempt) => <TableRow key={attempt.id}><TableCell className="font-bold">#{attempt.attemptNumber}</TableCell><TableCell>{attempt.status.replaceAll("_", " ")}</TableCell><TableCell className="max-w-48 break-all text-xs">{attempt.providerReference || "—"}</TableCell><TableCell className="whitespace-nowrap text-xs">{new Date(attempt.initiatedAt).toLocaleString()}</TableCell><TableCell className="whitespace-nowrap text-xs">{attempt.completedAt ? new Date(attempt.completedAt).toLocaleString() : "—"}</TableCell><TableCell className="max-w-56 text-xs text-red-700">{attempt.failureCode ? `${attempt.failureCode}${attempt.failureMessage ? ` · ${attempt.failureMessage}` : ""}` : "—"}</TableCell></TableRow>)}</TableBody></OperationalTable></ResponsiveTableWrapper>;
 }

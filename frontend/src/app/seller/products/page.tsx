@@ -3,13 +3,14 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { Boxes, CircleDollarSign, PackagePlus, Plus, Search, Store } from "lucide-react";
+import { PackagePlus, Plus, Search } from "lucide-react";
 import { RouteGuard } from "@/components/auth/route-guard";
 import { useAuth } from "@/components/auth/auth-provider";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { sellerNav } from "@/components/seller/seller-nav";
 import { ProductStatusBadge } from "@/components/seller/status-badge";
 import { formatKes, SellerProduct } from "@/lib/catalog";
+import { OperationalTable, ResponsiveTableWrapper, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/operational-table";
 
 export default function SellerProductsPage() {
   const { authFetch } = useAuth();
@@ -37,10 +38,6 @@ export default function SellerProductsPage() {
     {error&&<div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">{error}</div>}
     {loading&&<div className="rounded-3xl border bg-white p-8 text-center text-muted-foreground">Loading products...</div>}
     {!loading&&!error&&filtered.length===0&&<div className="rounded-3xl border border-dashed bg-white p-10 text-center"><PackagePlus className="mx-auto size-10 text-primary"/><h2 className="mt-4 text-xl font-black text-navy">No products found</h2><p className="mt-2 text-sm text-muted-foreground">Create your first draft product, then add inventory and publish it.</p><Link href="/seller/products/new" className="btn btn-primary mt-6">Create product</Link></div>}
-    <div className="grid gap-4">{filtered.map((product)=><Link key={product.id} href={`/seller/products/${product.id}`} className="grid gap-4 rounded-3xl border bg-white p-4 transition hover:border-primary/30 hover:shadow-md sm:grid-cols-[100px_1fr_auto] sm:items-center">
-      <div className="aspect-square overflow-hidden rounded-2xl bg-muted">{product.imageUrls[0]&&<img src={product.imageUrls[0]} alt="" className="h-full w-full object-cover"/>}</div>
-      <div><div className="flex flex-wrap items-center gap-2"><ProductStatusBadge status={product.status}/><span className="text-xs font-bold text-primary">{product.categoryName}</span></div><h2 className="mt-2 text-lg font-black text-navy">{product.name}</h2><div className="mt-2 flex flex-wrap gap-4 text-xs text-muted-foreground"><span className="flex items-center gap-1"><Store className="size-3.5"/>{formatKes(product.price)}</span><span className="flex items-center gap-1"><CircleDollarSign className="size-3.5"/>Agent earns {formatKes(product.agentCommission)}</span><span className="flex items-center gap-1"><Boxes className="size-3.5"/>Manage inventory</span></div></div>
-      <span className="text-sm font-black text-primary">Manage →</span>
-    </Link>)}</div>
+    {!loading&&!error&&filtered.length>0&&<ResponsiveTableWrapper><OperationalTable className="min-w-[900px]"><TableHead><TableRow className="hover:bg-transparent"><TableHeader>Product</TableHeader><TableHeader>Category</TableHeader><TableHeader>Price</TableHeader><TableHeader>Agent commission</TableHeader><TableHeader>Fulfillment</TableHeader><TableHeader>Status</TableHeader><TableHeader>Updated</TableHeader><TableHeader className="text-right">Action</TableHeader></TableRow></TableHead><TableBody>{filtered.map(product=><TableRow key={product.id}><TableCell><div className="flex items-center gap-3"><div className="size-11 shrink-0 overflow-hidden rounded-lg bg-muted">{product.imageUrls[0]&&<img src={product.imageUrls[0]} alt="" className="h-full w-full object-cover"/>}</div><span className="data-table-key">{product.name}</span></div></TableCell><TableCell>{product.categoryName}</TableCell><TableCell className="whitespace-nowrap">{formatKes(product.price)}</TableCell><TableCell className="whitespace-nowrap">{formatKes(product.agentCommission)}</TableCell><TableCell className="text-xs">{product.fulfillmentType.replaceAll("_"," ")}</TableCell><TableCell><ProductStatusBadge status={product.status}/></TableCell><TableCell className="whitespace-nowrap text-xs text-muted-foreground">{product.updatedAt?new Date(product.updatedAt).toLocaleDateString():"—"}</TableCell><TableCell className="text-right"><Link href={`/seller/products/${product.id}`} className="font-black text-primary" aria-label={`Manage ${product.name}`}>Manage →</Link></TableCell></TableRow>)}</TableBody></OperationalTable></ResponsiveTableWrapper>}
   </DashboardShell></RouteGuard>;
 }

@@ -9,7 +9,7 @@ export function ProductSection() {
       <div className="page-shell">
         <div className="section-heading-row">
           <div><p className="eyebrow">Popular right now</p><h2 className="section-title">Products people are discovering.</h2></div>
-          <a href="#" className="text-sm font-bold text-primary">Browse marketplace →</a>
+          <a href="#" className="text-[15px] font-bold text-primary">Browse marketplace →</a>
         </div>
         <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {featuredProducts.map((product) => <ProductCard key={product.id} product={product} />)}
@@ -35,7 +35,7 @@ export function HowItWorks() {
             <span className="grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary"><Icon className="size-5" /></span>
             <h3 className="mt-5 text-xl font-black text-navy">{title}</h3>
             <p className="mt-2 leading-7 text-muted-foreground">{body}</p>
-            <a href={href} className="mt-5 inline-flex items-center gap-1.5 text-sm font-bold text-primary">{cta} <ArrowRight className="size-4" /></a>
+            <a href={href} className="mt-5 inline-flex items-center gap-1.5 text-[15px] font-bold text-primary">{cta} <ArrowRight className="size-4" /></a>
           </article>
         ))}
       </div>
@@ -53,7 +53,7 @@ export function AgentSection() {
           <p className="mt-5 max-w-2xl text-base leading-8 text-slate-300">Find products worth sharing, get a unique referral link and earn transparent commissions when buyers complete successful orders.</p>
           <div className="mt-7 grid gap-4 sm:grid-cols-3">
             {[ [Search,"Find products"], [Share2,"Share your link"], [Banknote,"Earn commission"] ].map(([Icon,label]) => {
-              const C = Icon as typeof Search; return <div key={label as string} className="rounded-2xl border border-white/10 bg-white/5 p-4"><C className="size-5 text-green-soft"/><p className="mt-3 text-sm font-bold">{label as string}</p></div>
+              const C = Icon as typeof Search; return <div key={label as string} className="rounded-2xl border border-white/10 bg-white/5 p-4"><C className="size-5 text-green-soft"/><p className="mt-3 text-[15px] font-bold">{label as string}</p></div>
             })}
           </div>
           <Link href="/register?role=AGENT" className="btn mt-7 bg-amber text-navy hover:bg-amber/90">Become an agent <ArrowRight className="size-4" /></Link>
@@ -84,7 +84,7 @@ export function SellerSection() {
       <div>
         <p className="eyebrow">Built for sellers</p><h2 className="section-title mt-2">Your customers should not be limited to your own followers.</h2>
         <p className="mt-4 max-w-xl leading-8 text-muted-foreground">NexaMarket gives sellers a storefront plus a distributed network of agents who can help products reach buyers across social channels.</p>
-        <ul className="mt-6 space-y-3">{benefits.map((item)=><li key={item} className="flex gap-3 text-sm font-semibold text-slate-700"><CheckCircle2 className="mt-0.5 size-5 shrink-0 text-primary" />{item}</li>)}</ul>
+        <ul className="mt-6 space-y-3">{benefits.map((item)=><li key={item} className="flex gap-3 text-base font-semibold text-slate-700"><CheckCircle2 className="mt-0.5 size-5 shrink-0 text-primary" />{item}</li>)}</ul>
         <Link href="/register?role=SELLER" className="btn btn-primary mt-7">Start selling <ArrowRight className="size-4" /></Link>
       </div>
     </section>
@@ -96,8 +96,8 @@ export function DeliveryTrustSection() {
     <section className="section-space bg-surface-soft">
       <div className="page-shell">
         <div className="mx-auto max-w-2xl text-center"><p className="eyebrow">From discovery to your doorstep</p><h2 className="section-title">A transaction you can follow from start to finish.</h2></div>
-        <div className="mt-9 grid gap-4 md:grid-cols-4">{[[Search,"Discover","Browse products across categories."],[ShieldCheck,"Pay securely","Protected checkout and verified transactions."],[Truck,"Track delivery","Follow fulfilment and delivery progress."],[PackageCheck,"Receive","Delivery unlocks settlement and commission rules."]].map(([Icon,title,body],i)=>{const C=Icon as typeof Search; return <article key={title as string} className="relative rounded-3xl border bg-white p-5"><span className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary"><C className="size-5" /></span><span className="absolute right-5 top-5 text-xs font-black text-primary/40">0{i+1}</span><h3 className="mt-4 font-black text-navy">{title as string}</h3><p className="mt-2 text-sm leading-6 text-muted-foreground">{body as string}</p></article>})}</div>
-        <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{[[ShieldCheck,"Secure payments"],[Truck,"Flexible delivery"],[UserRoundCheck,"Trusted sellers"],[UsersRound,"Transparent commissions"]].map(([Icon,label])=>{const C=Icon as typeof Search; return <div key={label as string} className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3 text-sm font-bold text-navy"><C className="size-5 text-primary"/>{label as string}</div>})}</div>
+        <div className="mt-9 grid gap-4 md:grid-cols-4">{[[Search,"Discover","Browse products across categories."],[ShieldCheck,"Pay securely","Protected checkout and verified transactions."],[Truck,"Track delivery","Follow fulfilment and delivery progress."],[PackageCheck,"Receive","Delivery unlocks settlement and commission rules."]].map(([Icon,title,body],i)=>{const C=Icon as typeof Search; return <article key={title as string} className="relative rounded-3xl border bg-white p-5"><span className="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary"><C className="size-5" /></span><span className="absolute right-5 top-5 text-xs font-black text-primary/50">0{i+1}</span><h3 className="mt-4 text-xl font-bold text-navy">{title as string}</h3><p className="mt-2 text-base leading-7 text-muted-foreground">{body as string}</p></article>})}</div>
+        <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{[[ShieldCheck,"Secure payments"],[Truck,"Flexible delivery"],[UserRoundCheck,"Trusted sellers"],[UsersRound,"Transparent commissions"]].map(([Icon,label])=>{const C=Icon as typeof Search; return <div key={label as string} className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3 text-[15px] font-bold text-navy"><C className="size-5 text-primary"/>{label as string}</div>})}</div>
       </div>
     </section>
   );

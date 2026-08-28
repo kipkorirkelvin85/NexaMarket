@@ -9,6 +9,7 @@ import { ErrorBox, Status } from "@/components/finance/FinanceUI";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { RouteGuard } from "@/components/auth/route-guard";
 import { adminNav } from "@/components/admin/admin-nav";
+import { OperationalTable, ResponsiveTableWrapper, TableBody, TableCell, TableEmptyState, TableHead, TableHeader, TableRow } from "@/components/ui/operational-table";
 
 type PayoutEvent = {
   id: number;
@@ -70,7 +71,7 @@ export default function AdminPayoutDetailPage() {
   }, [id]);
 
   useEffect(() => {
-    void load();
+    void Promise.resolve().then(load);
   }, [load]);
 
   async function processPayout() {
@@ -361,32 +362,7 @@ export default function AdminPayoutDetailPage() {
                 Payout timeline
               </h2>
 
-              <div className="mt-5 grid gap-3">
-                {payout.events?.length ? (
-                  payout.events.map((event) => (
-                    <div
-                      key={event.id}
-                      className="rounded-2xl border border-border p-4"
-                    >
-                      <div className="font-bold text-navy">
-                        {event.eventType.replaceAll("_", " ")}
-                      </div>
-
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        {event.note || "—"}
-                      </p>
-
-                      <p className="mt-2 text-xs text-muted-foreground">
-                        {displayDate(event.occurredAt)}
-                      </p>
-                    </div>
-                  ))
-                ) : (
-                  <p className="text-sm text-muted-foreground">
-                    No payout events recorded.
-                  </p>
-                )}
-              </div>
+              <ResponsiveTableWrapper className="mt-5"><OperationalTable className="min-w-[860px]"><TableHead><TableRow className="hover:bg-transparent"><TableHeader>Event</TableHeader><TableHeader>Status</TableHeader><TableHeader>Provider</TableHeader><TableHeader>Reference</TableHeader><TableHeader>Note</TableHeader><TableHeader>Time</TableHeader></TableRow></TableHead><TableBody>{payout.events?.length?payout.events.map(event=><TableRow key={event.id}><TableCell className="font-bold">{event.eventType.replaceAll("_"," ")}</TableCell><TableCell><Status value={payout.status}/></TableCell><TableCell>{payout.provider||"—"}</TableCell><TableCell className="max-w-48 break-all text-xs">{payout.providerReference||"—"}</TableCell><TableCell className="max-w-sm text-muted-foreground">{event.note||"—"}</TableCell><TableCell className="whitespace-nowrap text-xs text-muted-foreground">{displayDate(event.occurredAt)}</TableCell></TableRow>):<TableEmptyState colSpan={6}>No payout events recorded.</TableEmptyState>}</TableBody></OperationalTable></ResponsiveTableWrapper>
             </div>
 
             <div className="rounded-3xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-950">

@@ -9,6 +9,7 @@ import { MetricCard } from "@/components/dashboard/dashboard-ui";
 import { adminNav } from "@/components/admin/admin-nav";
 import { AgentProfile, SellerProfile } from "@/lib/api";
 import { VerificationActions, useAdminVerification } from "@/components/admin/admin-verification";
+import { OperationalTable, ResponsiveTableWrapper, TableBody, TableCell, TableEmptyState, TableHead, TableHeader, TableRow, TableStatusBadge } from "@/components/ui/operational-table";
 
 export default function AdminDashboard() {
   const { authFetch } = useAuth();
@@ -73,6 +74,7 @@ export default function AdminDashboard() {
             title: seller.businessName,
             meta: `${seller.city}, ${seller.country}`,
             detail: seller.businessPhone,
+            createdAt: seller.createdAt,
           }))}
           busyId={busyKey}
           kind="sellers"
@@ -86,6 +88,7 @@ export default function AdminDashboard() {
             title: agent.displayName,
             meta: agent.agentCode,
             detail: `${agent.city} · ${agent.phoneNumber}`,
+            createdAt: agent.createdAt,
           }))}
           busyId={busyKey}
           kind="agents"
@@ -106,7 +109,7 @@ function Queue({
 }:{
   title:string;
   icon:LucideIcon;
-  items:{id:number;title:string;meta:string;detail:string}[];
+  items:{id:number;title:string;meta:string;detail:string;createdAt:string}[];
   busyId:string|null;
   kind:"sellers"|"agents";
   onDecision:(kind:"sellers"|"agents",id:number,status:"VERIFIED"|"REJECTED")=>Promise<void>;
@@ -122,18 +125,18 @@ function Queue({
       </div>
     </div>
 
-    <div className="mt-5 space-y-3">
-      {items.length===0
-        ? <div className="rounded-2xl bg-surface-soft p-5 text-sm text-muted-foreground">Nothing is waiting for review.</div>
-        : items.map((item)=><article key={item.id} className="rounded-2xl border p-4">
-            <p className="font-black text-navy">{item.title}</p>
-            <p className="mt-1 text-xs font-bold text-primary">{item.meta}</p>
-            <p className="mt-1 text-sm text-muted-foreground">{item.detail}</p>
-            <div className="mt-4 flex gap-2">
-              <VerificationActions kind={kind} id={item.id} status="PENDING" busyKey={busyId} onDecision={onDecision}/>
-            </div>
-          </article>)
-      }
-    </div>
+    <ResponsiveTableWrapper className="mt-5">
+      <OperationalTable className="min-w-[680px]">
+        <TableHead><TableRow className="hover:bg-transparent"><TableHeader>Name</TableHeader><TableHeader>Profile</TableHeader><TableHeader>Contact / location</TableHeader><TableHeader>Submitted</TableHeader><TableHeader>Status</TableHeader><TableHeader className="text-right">Action</TableHeader></TableRow></TableHead>
+        <TableBody>{items.length===0?<TableEmptyState colSpan={6}>Nothing is waiting for review.</TableEmptyState>:items.map((item)=><TableRow key={item.id}>
+          <TableCell><p className="data-table-key">{item.title}</p><p className="text-xs text-muted-foreground">Profile #{item.id}</p></TableCell>
+          <TableCell className="font-bold text-primary">{item.meta}</TableCell>
+          <TableCell className="text-muted-foreground">{item.detail}</TableCell>
+          <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{new Date(item.createdAt).toLocaleDateString()}</TableCell>
+          <TableCell><TableStatusBadge tone="warning">Pending</TableStatusBadge></TableCell>
+          <TableCell><div className="flex justify-end"><VerificationActions kind={kind} id={item.id} status="PENDING" busyKey={busyId} onDecision={onDecision}/></div></TableCell>
+        </TableRow>)}</TableBody>
+      </OperationalTable>
+    </ResponsiveTableWrapper>
   </section>;
 }

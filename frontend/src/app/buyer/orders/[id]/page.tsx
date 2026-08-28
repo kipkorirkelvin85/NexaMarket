@@ -21,6 +21,7 @@ import { buyerNav } from "@/components/buyer/buyer-nav";
 import { formatKes } from "@/lib/catalog";
 import { BuyerRefundPanel } from "@/components/refunds/buyer-refund-panel";
 import { ReportSafetyDialog } from "@/components/safety/report-safety-dialog";
+import { OperationalTable, ResponsiveTableWrapper, TableBody, TableCell, TableEmptyState, TableHead, TableHeader, TableRow } from "@/components/ui/operational-table";
 import {
   fulfillmentLabel,
   shipmentStatusClasses,
@@ -246,30 +247,7 @@ export default function BuyerOrderDetailPage() {
 
                   <section className="rounded-[2rem] border bg-white p-6">
                     <h2 className="font-black text-navy">Items</h2>
-                    <div className="mt-4 space-y-4">
-                      {order.items.map((item) => (
-                        <div
-                          key={item.id}
-                          className="flex justify-between gap-4 border-b pb-4 last:border-0"
-                        >
-                          <div>
-                            <p className="font-black text-navy">{item.productName}</p>
-                            <p className="mt-1 text-xs text-muted-foreground">
-                              {item.sellerName} · SKU {item.sku}
-                            </p>
-                            <p className="mt-1 text-xs font-bold text-primary">
-                              {fulfillmentLabel(item.fulfillmentType)}
-                            </p>
-                            <p className="mt-2 text-sm text-slate-700">
-                              {item.quantity} × {formatKes(item.unitPrice)}
-                            </p>
-                          </div>
-                          <p className="font-black text-navy">
-                            {formatKes(item.lineSubtotal)}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
+                    <ResponsiveTableWrapper className="mt-4"><OperationalTable className="min-w-[760px]"><TableHead><TableRow className="hover:bg-transparent"><TableHeader>Product</TableHeader><TableHeader>Seller / SKU</TableHeader><TableHeader>Fulfillment</TableHeader><TableHeader>Qty</TableHeader><TableHeader>Unit price</TableHeader><TableHeader>Subtotal</TableHeader></TableRow></TableHead><TableBody>{order.items.map(item=><TableRow key={item.id}><TableCell className="data-table-key">{item.productName}</TableCell><TableCell><p>{item.sellerName}</p><p className="font-mono text-xs text-muted-foreground">{item.sku}</p></TableCell><TableCell>{fulfillmentLabel(item.fulfillmentType)}</TableCell><TableCell>{item.quantity}</TableCell><TableCell className="whitespace-nowrap">{formatKes(item.unitPrice)}</TableCell><TableCell className="data-table-value whitespace-nowrap">{formatKes(item.lineSubtotal)}</TableCell></TableRow>)}</TableBody></OperationalTable></ResponsiveTableWrapper>
                   </section>
 
                   <PaymentPanel
@@ -299,7 +277,8 @@ export default function BuyerOrderDetailPage() {
                       </div>
                     </div>
 
-                    <div className="mt-5 space-y-4">
+                    {shipments.length > 1 && <ResponsiveTableWrapper className="mt-5"><OperationalTable><TableHead><TableRow className="hover:bg-transparent"><TableHeader>Shipment</TableHeader><TableHeader>Seller</TableHeader><TableHeader>Fulfillment</TableHeader><TableHeader>Zone</TableHeader><TableHeader>Status</TableHeader><TableHeader>Updated</TableHeader></TableRow></TableHead><TableBody>{shipments.map(shipment=><TableRow key={shipment.id}><TableCell className="font-bold">#{shipment.id}</TableCell><TableCell>{shipment.sellerName}</TableCell><TableCell>{fulfillmentLabel(shipment.fulfillmentType)}</TableCell><TableCell>{shipment.shippingZoneName||"—"}</TableCell><TableCell><span className={`status-pill ${shipmentStatusClasses(shipment.status)}`}>{shipmentStatusLabel(shipment.status)}</span></TableCell><TableCell className="whitespace-nowrap text-xs text-muted-foreground">{shipment.updatedAt?new Date(shipment.updatedAt).toLocaleString():"—"}</TableCell></TableRow>)}</TableBody></OperationalTable></ResponsiveTableWrapper>}
+                    <div className={`${shipments.length > 1 ? "mt-6" : "mt-5"} space-y-4`}>
                       {shipments.length === 0 ? (
                         <p className="text-sm text-muted-foreground">
                           No operational shipment has been created for this order.
@@ -402,12 +381,6 @@ function PaymentPanel({
 }) {
   const [phoneNumber, setPhoneNumber] = useState(defaultPhoneNumber ?? "");
   const [phoneError, setPhoneError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!phoneNumber && defaultPhoneNumber) {
-      setPhoneNumber(defaultPhoneNumber);
-    }
-  }, [defaultPhoneNumber, phoneNumber]);
 
   const latestAttempt = useMemo(
     () => payment?.attempts.at(-1) ?? null,
@@ -616,11 +589,7 @@ function PaymentPanel({
 
           <div className="mt-6">
             <p className="text-sm font-black text-navy">Payment attempts</p>
-            <div className="mt-3 space-y-3">
-              {payment.attempts.map((attempt) => (
-                <PaymentAttemptCard key={attempt.id} attempt={attempt} />
-              ))}
-            </div>
+            <ResponsiveTableWrapper className="mt-3"><OperationalTable className="min-w-[820px]"><TableHead><TableRow className="hover:bg-transparent"><TableHeader>Attempt</TableHeader><TableHeader>Status</TableHeader><TableHeader>Provider reference</TableHeader><TableHeader>Initiated</TableHeader><TableHeader>Completed</TableHeader><TableHeader>Outcome</TableHeader></TableRow></TableHead><TableBody>{payment.attempts.length===0?<TableEmptyState colSpan={6}>No payment attempts recorded.</TableEmptyState>:payment.attempts.map(attempt=>{const state=attemptPresentation(attempt);return <TableRow key={attempt.id}><TableCell className="font-bold">#{attempt.attemptNumber}</TableCell><TableCell><span className={`status-pill ${state.classes}`}>{state.label}</span></TableCell><TableCell className="text-xs">{attempt.providerReference?`••••${lastFour(attempt.providerReference)}`:maskIdentifier(attempt.checkoutRequestId||attempt.merchantRequestId)}</TableCell><TableCell className="whitespace-nowrap text-xs text-muted-foreground">{new Date(attempt.initiatedAt).toLocaleString()}</TableCell><TableCell className="whitespace-nowrap text-xs text-muted-foreground">{attempt.completedAt?new Date(attempt.completedAt).toLocaleString():"—"}</TableCell><TableCell className="max-w-sm text-xs">{state.message}</TableCell></TableRow>})}</TableBody></OperationalTable></ResponsiveTableWrapper>
           </div>
 
           <div className="mt-5 flex flex-wrap gap-3">
@@ -637,46 +606,6 @@ function PaymentPanel({
         </>
       )}
     </section>
-  );
-}
-
-function PaymentAttemptCard({ attempt }: { attempt: PaymentAttempt }) {
-  const state = attemptPresentation(attempt);
-
-  return (
-    <article className="rounded-2xl border p-4">
-      <div className="flex flex-wrap justify-between gap-3">
-        <div>
-          <p className="font-black text-navy">Attempt #{attempt.attemptNumber}</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {new Date(attempt.initiatedAt).toLocaleString()}
-          </p>
-        </div>
-        <span className={`rounded-full px-3 py-1 text-[10px] font-black uppercase tracking-wider ${state.classes}`}>
-          {state.label}
-        </span>
-      </div>
-
-      <p className="mt-3 text-sm font-semibold text-slate-700">{state.message}</p>
-
-      {attempt.providerReference && attempt.status === "SUCCEEDED" && (
-        <p className="mt-3 text-xs text-muted-foreground">
-          Receipt: <span className="font-bold text-slate-800">••••{lastFour(attempt.providerReference)}</span>
-        </p>
-      )}
-
-      {attempt.checkoutRequestId && attempt.status !== "SUCCEEDED" && (
-        <p className="mt-2 text-xs text-muted-foreground">
-          Checkout reference: <span className="font-bold text-slate-800">{maskIdentifier(attempt.checkoutRequestId)}</span>
-        </p>
-      )}
-
-      {attempt.merchantRequestId && (
-        <p className="mt-2 text-xs text-muted-foreground">
-          Request reference: <span className="font-bold text-slate-800">{maskIdentifier(attempt.merchantRequestId)}</span>
-        </p>
-      )}
-    </article>
   );
 }
 

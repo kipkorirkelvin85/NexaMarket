@@ -12,14 +12,14 @@ export function LiveProductCard({ product }: { product: PublicProduct }) {
           <span className="absolute left-3 top-3 rounded-full bg-primary px-2.5 py-1 text-[10px] font-bold text-white">{product.availableQuantity} available</span>
         </div>
         <div className="p-4.5">
-          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-primary">{product.categoryName}</p>
-          <h3 className="mt-1.5 line-clamp-1 text-base font-extrabold text-navy">{product.name}</h3>
-          <p className="mt-2 text-lg font-black tracking-tight text-navy">{formatKes(product.price)}</p>
-          <div className="mt-3 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+          <p className="text-sm font-semibold uppercase tracking-[0.08em] text-primary">{product.categoryName}</p>
+          <h3 className="mt-1.5 line-clamp-1 text-lg font-bold text-navy">{product.name}</h3>
+          <p className="mt-2 text-xl font-bold tracking-tight text-navy">{formatKes(product.price)}</p>
+          <div className="mt-3 flex items-center justify-between gap-2 text-sm text-slate-600">
             <span className="flex min-w-0 items-center gap-1 truncate"><Store className="size-3.5 shrink-0" />{product.sellerName}</span>
             <span className="flex items-center gap-1"><Boxes className="size-3.5" />{product.variants.length || 1} SKU</span>
           </div>
-          <div className="mt-4 flex items-center gap-2 border-t border-border/70 pt-3 text-[11px] font-semibold text-emerald-700">
+          <div className="mt-4 flex items-center gap-2 border-t border-border/70 pt-3 text-sm font-semibold text-emerald-700">
             <ShieldCheck className="size-3.5" /> Buyer protection
           </div>
         </div>

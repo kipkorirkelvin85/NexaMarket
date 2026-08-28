@@ -8,6 +8,7 @@ import { RouteGuard } from "@/components/auth/route-guard";
 import { useAuth } from "@/components/auth/auth-provider";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { adminNav } from "@/components/admin/admin-nav";
+import { OperationalTable, ResponsiveTableWrapper, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/operational-table";
 import { RefundStatus, RefundTimeline } from "@/components/refunds/refund-ui";
 import { money, refundReasonLabel, type RefundResponse } from "@/lib/refunds";
 
@@ -130,9 +131,7 @@ export default function AdminRefundDetailPage() {
 
               {refund.allocations.length > 0 && <section className="dashboard-card">
                 <h2 className="dashboard-section-title">Seller allocations</h2>
-                <div className="mt-4 space-y-3">
-                  {refund.allocations.map((row) => <div key={row.id} className="rounded-2xl bg-surface-soft p-4"><p className="font-black text-navy">{money(row.amount, row.currency)}</p><p className="mt-1 text-xs text-muted-foreground">Seller order #{row.sellerOrderId} · Snapshot #{row.financialSnapshotId}</p></div>)}
-                </div>
+                <ResponsiveTableWrapper className="mt-4"><OperationalTable className="min-w-[520px]"><TableHead><TableRow className="hover:bg-transparent"><TableHeader>Seller order</TableHeader><TableHeader>Snapshot</TableHeader><TableHeader>Amount</TableHeader></TableRow></TableHead><TableBody>{refund.allocations.map(row=><TableRow key={row.id}><TableCell className="font-bold">#{row.sellerOrderId}</TableCell><TableCell>#{row.financialSnapshotId}</TableCell><TableCell className="data-table-value whitespace-nowrap">{money(row.amount,row.currency)}</TableCell></TableRow>)}</TableBody></OperationalTable></ResponsiveTableWrapper>
               </section>}
             </aside>
           </div>

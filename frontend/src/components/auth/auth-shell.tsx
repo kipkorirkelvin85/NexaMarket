@@ -14,11 +14,11 @@ export function AuthShell({ eyebrow, title, description, children }: { eyebrow: 
             {["Secure sign-in", "Role-aware routing", "Protected sessions"].map((item) => <div key={item} className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm font-bold"><ShieldCheck className="mb-3 size-5 text-green-soft"/>{item}</div>)}
           </div>
         </div>
-        <p className="text-xs text-white/50">NexaMarket identity & access</p>
+        <p className="text-sm text-white/70">NexaMarket identity & access</p>
       </section>
       <section className="flex min-h-screen items-center justify-center p-5 sm:p-8 lg:p-12">
         <div className="w-full max-w-xl">
-          <div className="mb-8 flex items-center justify-between lg:hidden"><NexaLogo/><Link href="/" className="text-sm font-bold text-primary">Back home</Link></div>
+          <div className="mb-8 flex items-center justify-between lg:hidden"><NexaLogo/><Link href="/" className="text-[15px] font-bold text-primary">Back home</Link></div>
           <p className="eyebrow">{eyebrow}</p>
           <h2 className="mt-2 text-3xl font-black tracking-tight text-navy sm:text-4xl">{title}</h2>
           <p className="mt-3 max-w-lg leading-7 text-muted-foreground">{description}</p>

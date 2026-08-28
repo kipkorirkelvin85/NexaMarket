@@ -8,6 +8,7 @@ import { ErrorBox, Status } from "@/components/finance/FinanceUI";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { RouteGuard } from "@/components/auth/route-guard";
 import { adminNav } from "@/components/admin/admin-nav";
+import { OperationalTable, ResponsiveTableWrapper, TableBody, TableCell, TableEmptyState, TableHead, TableHeader, TableRow } from "@/components/ui/operational-table";
 
 type EventRow = {
   id: number;
@@ -96,13 +97,13 @@ export default function SettlementDetailPage() {
       } catch {
         setSnapshot(null);
       }
-    } catch (e: any) {
-      setError(e.message || "Failed to load settlement.");
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Failed to load settlement.");
     }
   }, [id]);
 
   useEffect(() => {
-    load();
+    void Promise.resolve().then(load);
   }, [load]);
 
   async function processSettlement() {
@@ -120,8 +121,8 @@ export default function SettlementDetailPage() {
       );
 
       await load();
-    } catch (e: any) {
-      setError(e.message || "Failed to process settlement.");
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Failed to process settlement.");
     } finally {
       setBusy(false);
     }
@@ -166,8 +167,8 @@ export default function SettlementDetailPage() {
       );
 
       await load();
-    } catch (e: any) {
-      setError(e.message || "Failed to mark settlement paid.");
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Failed to mark settlement paid.");
     } finally {
       setBusy(false);
     }
@@ -207,8 +208,8 @@ export default function SettlementDetailPage() {
       );
 
       await load();
-    } catch (e: any) {
-      setError(e.message || "Failed to mark settlement failed.");
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Failed to mark settlement failed.");
     } finally {
       setBusy(false);
     }
@@ -396,32 +397,7 @@ export default function SettlementDetailPage() {
                 Settlement timeline
               </h2>
 
-              <div className="mt-5 grid gap-3">
-                {settlement.events?.length ? (
-                  settlement.events.map((event) => (
-                    <div
-                      key={event.id}
-                      className="rounded-2xl border border-border p-4"
-                    >
-                      <div className="font-bold text-navy">
-                        {event.eventType.replaceAll("_", " ")}
-                      </div>
-
-                      <div className="mt-1 text-sm text-muted-foreground">
-                        {event.note || "—"}
-                      </div>
-
-                      <div className="mt-2 text-xs text-muted-foreground">
-                        {date(event.occurredAt)}
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <p className="text-sm text-muted-foreground">
-                    No settlement events recorded.
-                  </p>
-                )}
-              </div>
+              <ResponsiveTableWrapper className="mt-5"><OperationalTable className="min-w-[860px]"><TableHead><TableRow className="hover:bg-transparent"><TableHeader>Event</TableHeader><TableHeader>Status</TableHeader><TableHeader>Provider</TableHeader><TableHeader>Reference</TableHeader><TableHeader>Note</TableHeader><TableHeader>Time</TableHeader></TableRow></TableHead><TableBody>{settlement.events?.length?settlement.events.map(event=><TableRow key={event.id}><TableCell className="font-bold">{event.eventType.replaceAll("_"," ")}</TableCell><TableCell><Status value={settlement.status}/></TableCell><TableCell>{settlement.provider||"—"}</TableCell><TableCell className="max-w-48 break-all text-xs">{settlement.providerReference||"—"}</TableCell><TableCell className="max-w-sm text-muted-foreground">{event.note||"—"}</TableCell><TableCell className="whitespace-nowrap text-xs text-muted-foreground">{date(event.occurredAt)}</TableCell></TableRow>):<TableEmptyState colSpan={6}>No settlement events recorded.</TableEmptyState>}</TableBody></OperationalTable></ResponsiveTableWrapper>
             </div>
 
             <div className="rounded-3xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-950">

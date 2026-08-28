@@ -83,7 +83,7 @@ export function DashboardShell({
   }, [hash, nav, pathname]);
 
   return (
-    <div className="min-h-screen bg-surface-soft lg:grid lg:grid-cols-[250px_minmax(0,1fr)]">
+    <div className="dashboard-shell min-h-screen bg-surface-soft lg:grid lg:grid-cols-[250px_minmax(0,1fr)]">
       {open && <button type="button" className="fixed inset-0 z-40 bg-navy/60 backdrop-blur-sm lg:hidden" onClick={() => setOpen(false)} aria-label="Close workspace navigation" />}
       <aside className={[
         "fixed inset-y-0 left-0 z-50 flex w-[min(250px,86vw)] -translate-x-full flex-col bg-[#071b2d] text-white shadow-2xl transition-transform duration-200",
@@ -95,15 +95,15 @@ export function DashboardShell({
           <button type="button" className="grid size-9 place-items-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white lg:hidden" onClick={() => setOpen(false)} aria-label="Close workspace navigation"><X className="size-5" /></button>
         </div>
         <div className="px-5 pb-3 pt-5">
-          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-green-400">Workspace</p>
-          <p className="mt-1 text-base font-black text-white">{title}</p>
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-green-400">Workspace</p>
+          <p className="mt-1 text-[15px] font-bold text-white">{title}</p>
         </div>
         <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-2" aria-label={`${title} navigation`}>
           {nav.map((item) => {
             const isActive = activeHref === item.href;
             const Icon = item.icon;
             return <Link key={item.href} href={item.href} onClick={() => setOpen(false)} aria-current={isActive ? "page" : undefined} className={[
-              "flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-green-300",
+              "flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-green-300",
               isActive ? "bg-primary text-white shadow-sm" : "text-slate-300 hover:bg-white/10 hover:text-white",
             ].join(" ")}>
               {Icon ? <Icon className="size-[18px] shrink-0" aria-hidden="true" /> : <span className="size-1.5 rounded-full bg-current opacity-70" />}
@@ -114,9 +114,9 @@ export function DashboardShell({
         <div className="border-t border-white/10 p-3">
           <div className="mb-2 flex items-center gap-3 rounded-xl bg-white/[0.06] p-3">
             <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary text-xs font-black text-white">{user?.firstName?.[0]}{user?.lastName?.[0]}</span>
-            <div className="min-w-0"><p className="truncate text-sm font-bold text-white">{user?.firstName} {user?.lastName}</p><p className="truncate text-xs text-slate-400">{user?.email}</p></div>
+            <div className="min-w-0"><p className="truncate text-sm font-semibold text-white">{user?.firstName} {user?.lastName}</p><p className="truncate text-xs text-slate-300">{user?.email}</p></div>
           </div>
-          <button onClick={() => logout()} type="button" className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-slate-300 hover:bg-white/10 hover:text-white"><LogOut className="size-4 text-green-400" />Log out</button>
+          <button onClick={() => logout()} type="button" className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[15px] font-semibold text-slate-300 hover:bg-white/10 hover:text-white"><LogOut className="size-4 text-green-400" />Log out</button>
         </div>
       </aside>
 
@@ -132,7 +132,7 @@ export function DashboardShell({
               <p className="text-sm font-black text-navy">
                 {user?.firstName} {user?.lastName}
               </p>
-              <p className="text-xs text-muted-foreground">{user?.email}</p>
+              <p className="text-[13px] text-slate-600">{user?.email}</p>
             </div>
 
             <span className="grid size-9 place-items-center rounded-full bg-primary/10 text-xs font-black text-primary">{user?.firstName?.[0]}{user?.lastName?.[0]}</span>
@@ -142,8 +142,8 @@ export function DashboardShell({
 
       <main className="dashboard-workspace min-w-0 px-5 py-6 sm:px-7 lg:px-8 lg:py-8">
           <div className="mb-7">
-            <h1 className="text-3xl font-black tracking-tight text-navy sm:text-[2rem]">{title}</h1>
-            <p className="mt-2 text-muted-foreground">{subtitle}</p>
+            <h1 className="ui-dashboard-page-title">{title}</h1>
+            <p className="ui-dashboard-page-subtitle mt-2">{subtitle}</p>
           </div>
           {children}
       </main>

@@ -3,13 +3,14 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { MessageCircle, ShoppingBag } from "lucide-react";
+import { MessageCircle } from "lucide-react";
 import { RouteGuard } from "@/components/auth/route-guard";
 import { useAuth } from "@/components/auth/auth-provider";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { buyerNav } from "@/components/buyer/buyer-nav";
 import { InquiryStatusBadge } from "@/components/inquiry/inquiry-status-badge";
 import type { InquirySummary } from "@/lib/inquiries";
+import { OperationalTable, ResponsiveTableWrapper, TableBody, TableCell, TableEmptyState, TableHead, TableHeader, TableRow } from "@/components/ui/operational-table";
 
 export default function BuyerInquiriesPage() {
   const { authFetch } = useAuth();
@@ -19,7 +20,5 @@ export default function BuyerInquiriesPage() {
 
   return <RouteGuard roles={["BUYER"]}><DashboardShell title="My inquiries" subtitle="Questions you have sent to NexaMarket sellers about their products." nav={buyerNav}>
     {error && <div className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">{error}</div>}
-    <div className="mt-7 space-y-3">{rows.map((row) => <Link key={row.id} href={`/buyer/inquiries/${row.id}`} className="flex gap-4 rounded-3xl border bg-white p-4 transition hover:border-primary/30 hover:shadow-sm"><div className="size-20 shrink-0 overflow-hidden rounded-2xl bg-muted">{row.productImageUrl && <img src={row.productImageUrl} alt="" className="h-full w-full object-cover"/>}</div><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><InquiryStatusBadge status={row.status}/><span className="text-xs font-bold text-primary">{row.sellerName}</span></div><h2 className="mt-2 font-black text-navy">{row.productName}</h2><p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{row.lastMessage}</p><p className="mt-2 text-[11px] text-slate-400">Updated {new Date(row.updatedAt).toLocaleString()}</p></div></Link>)}
-      {!error && rows.length === 0 && <div className="rounded-3xl border border-dashed bg-white p-10 text-center"><MessageCircle className="mx-auto size-8 text-primary"/><h2 className="mt-4 text-xl font-black text-navy">No product inquiries yet</h2><p className="mt-2 text-sm text-muted-foreground">Use Contact seller on any product when you need more information.</p><Link href="/marketplace" className="btn btn-primary mt-5"><ShoppingBag className="size-4"/>Browse marketplace</Link></div>}
-    </div></DashboardShell></RouteGuard>;
+    <ResponsiveTableWrapper className="mt-7"><OperationalTable className="min-w-[820px]"><TableHead><TableRow className="hover:bg-transparent"><TableHeader>Product</TableHeader><TableHeader>Seller</TableHeader><TableHeader>Last message</TableHeader><TableHeader>Status</TableHeader><TableHeader>Updated</TableHeader><TableHeader className="text-right">Action</TableHeader></TableRow></TableHead><TableBody>{!error&&rows.length===0?<TableEmptyState colSpan={6}><MessageCircle className="mx-auto mb-2 size-6 text-primary"/>No product inquiries yet. <Link href="/marketplace" className="font-black text-primary">Browse marketplace</Link></TableEmptyState>:rows.map(row=><TableRow key={row.id}><TableCell><div className="flex items-center gap-3"><div className="size-10 shrink-0 overflow-hidden rounded-lg bg-muted">{row.productImageUrl&&<img src={row.productImageUrl} alt="" className="h-full w-full object-cover"/>}</div><span className="data-table-key">{row.productName}</span></div></TableCell><TableCell>{row.sellerName}</TableCell><TableCell className="max-w-sm"><p className="line-clamp-2 text-muted-foreground">{row.lastMessage}</p></TableCell><TableCell><InquiryStatusBadge status={row.status}/></TableCell><TableCell className="whitespace-nowrap text-xs text-muted-foreground">{new Date(row.updatedAt).toLocaleString()}</TableCell><TableCell className="text-right"><Link href={`/buyer/inquiries/${row.id}`} className="font-black text-primary" aria-label={`Open inquiry about ${row.productName}`}>Open →</Link></TableCell></TableRow>)}</TableBody></OperationalTable></ResponsiveTableWrapper></DashboardShell></RouteGuard>;
 }

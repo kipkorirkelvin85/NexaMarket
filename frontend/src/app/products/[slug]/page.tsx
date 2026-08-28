@@ -56,7 +56,7 @@ export default function ProductDetailPage() {
   }, [params.slug]);
 
   useEffect(() => {
-    if (!product || !user?.roles.includes("BUYER")) { setWishlisted(false); return; }
+    if (!product || !user?.roles.includes("BUYER")) { let active = true; void Promise.resolve().then(() => { if (active) setWishlisted(false); }); return () => { active = false; }; }
     let active = true;
     void authFetch<WishlistStatus>(`/buyer/wishlist/products/${product.id}/status`)
       .then((value) => { if (active) setWishlisted(value.wishlisted); })
@@ -74,7 +74,7 @@ export default function ProductDetailPage() {
   }, [product]);
 
   useEffect(() => {
-    if (!product || !user?.roles.includes("BUYER")) { setReviewEligibility(null); setMineReview({ exists: false, review: null }); return; }
+    if (!product || !user?.roles.includes("BUYER")) { let active = true; void Promise.resolve().then(() => { if (active) { setReviewEligibility(null); setMineReview({ exists: false, review: null }); } }); return () => { active = false; }; }
     let active = true;
     void Promise.all([
       authFetch<ReviewEligibility>(`/buyer/reviews/products/${product.id}/eligibility`),

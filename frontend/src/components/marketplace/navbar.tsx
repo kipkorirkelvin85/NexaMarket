@@ -96,8 +96,8 @@ function DesktopAccountMenu({ user, logout }: { user: UserResponse; logout: () =
           <UserRound className="size-4" />
         </span>
         <span className="hidden min-w-0 xl:block">
-          <span className="block max-w-36 truncate text-xs font-black text-navy">{user.firstName} {user.lastName}</span>
-          <span className="block text-[10px] font-bold uppercase tracking-[.14em] text-primary">{role}</span>
+          <span className="block max-w-36 truncate text-sm font-semibold text-navy">{user.firstName} {user.lastName}</span>
+          <span className="block text-xs font-semibold uppercase tracking-[.1em] text-primary">{role}</span>
         </span>
         <ChevronDown className="size-4 text-slate-500 transition group-open:rotate-180" />
       </summary>
@@ -105,7 +105,7 @@ function DesktopAccountMenu({ user, logout }: { user: UserResponse; logout: () =
       <div className="absolute right-0 mt-2 w-64 overflow-hidden rounded-2xl border border-border bg-white p-2 shadow-xl">
         <div className="border-b border-border px-3 py-3">
           <p className="truncate text-sm font-black text-navy">{user.firstName} {user.lastName}</p>
-          <p className="mt-0.5 truncate text-xs text-muted-foreground">{user.email}</p>
+          <p className="mt-0.5 truncate text-[13px] text-slate-600">{user.email}</p>
           <div className="mt-2 flex flex-wrap gap-1">
             {user.roles.map((item) => (
               <span key={item} className="rounded-full bg-primary/10 px-2 py-1 text-[9px] font-black uppercase tracking-wider text-primary">{item}</span>
@@ -146,7 +146,7 @@ export function Navbar() {
 
         <nav className="hidden items-center gap-6 lg:flex" aria-label="Primary navigation">
           {nav.map(([label, href]) => (
-            <Link key={label} href={href} className="text-sm font-semibold text-slate-600 transition hover:text-primary">
+            <Link key={label} href={href} className="ui-nav-label transition hover:text-primary">
               {label}
             </Link>
           ))}
@@ -180,12 +180,12 @@ export function Navbar() {
         <div className="border-t border-border bg-white px-5 py-5 sm:hidden">
           <nav className="mx-auto flex max-w-xl flex-col gap-1">
             {nav.map(([label, href]) => (
-              <Link key={label} href={href} onClick={() => setOpen(false)} className="rounded-xl px-3 py-3 text-sm font-semibold text-slate-700 hover:bg-muted">
+              <Link key={label} href={href} onClick={() => setOpen(false)} className="rounded-xl px-3 py-3 text-base font-semibold text-slate-700 hover:bg-muted">
                 {label}
               </Link>
             ))}
             {user?.roles.includes("BUYER") && (
-              <Link href="/cart" onClick={() => setOpen(false)} className="flex items-center justify-between rounded-xl px-3 py-3 text-sm font-semibold text-slate-700 hover:bg-muted">
+              <Link href="/cart" onClick={() => setOpen(false)} className="flex items-center justify-between rounded-xl px-3 py-3 text-base font-semibold text-slate-700 hover:bg-muted">
                 <span className="flex items-center gap-2"><ShoppingCart className="size-4" /> Cart</span>
                 {cart.itemCount > 0 && <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-black text-white">{cart.itemCount}</span>}
               </Link>
@@ -195,7 +195,7 @@ export function Navbar() {
               <div className="mt-3 rounded-2xl border border-border bg-surface-soft p-3">
                 <div className="px-2 pb-2">
                   <p className="font-black text-navy">{user.firstName} {user.lastName}</p>
-                  <p className="text-xs text-muted-foreground">{user.email}</p>
+                  <p className="text-[13px] text-slate-600">{user.email}</p>
                 </div>
                 {accountLinks.map(({ label, href, icon: Icon }) => (
                   <Link key={`${label}-${href}`} href={href} onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-xl px-2 py-2.5 text-sm font-bold text-slate-700 hover:bg-white hover:text-primary">
